@@ -1754,3 +1754,23 @@ h1, h2, h3, h4, h5, h6, .rpg-title { font-family: 'Cinzel', serif; }
 }
 
 
+
+/* Selo de ambiente (STAGING) — só fora de produção; ver index.html */
+#kz-env-badge {
+    position: fixed;
+    left: .75rem;
+    bottom: .75rem;
+    z-index: 2000;
+    padding: .35rem .7rem;
+    border-radius: 999px;
+    background: rgba(245,158,11,.92);
+    color: #1c1917;
+    font: 800 .62rem/1 'Inter', sans-serif;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    opacity: .9;
+    transition: opacity .2s ease;
+}
+#kz-env-badge:hover { opacity: 1; }

@@ -1,6 +1,6 @@
 import { db, storage } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, orderBy, query } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, orderBy, query } from '../core/firebase.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from '../core/firebase.js';
 import { escapeHTML, compressImage } from '../core/utils.js';
 
 const COLLECTION_NPCS = 'rpg_Npcs';
@@ -292,7 +292,7 @@ window.cadastroNpcs = {
                 const file = fileInput.files[0];
                 const uploadTask = async () => {
                     try {
-                        if (existingUrl && existingUrl.includes('firebasestorage')) {
+                        if (existingUrl && existingUrl.includes('/storage/v1/object/')) {
                             try { await deleteObject(ref(storage, existingUrl)); } catch(e){}
                         }
                         // USO DA FUNÇÃO IMPORTADA (Sem window.)

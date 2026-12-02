@@ -1,0 +1,1146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------ FUNÇÕES DE AJUDA GLOBAIS ------------------
+    // --------------------------------------------------------------
+    // --------------------------------------------------------------
+
+
+
+    // Função segura para pegar dados do usuário na coleção 'users' (Admin geral)
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Verifica Admin Supremo (Email) OU flag Admin no banco
+    function isAdmin() {
+      return request.auth.token.email == 'kazenski.developer@gmail.com' || request.auth.token.email == 'solzinho@solzinho.com' ||
+             (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().Admin == true);
+    }
+
+    // Verifica se está logado
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // --- NOVA FUNÇÃO HÍBRIDA DO MESTRE ---
+    // Verifica: 
+    // 1. Se é o Admin Supremo (email)
+    // 2. OU Se tem a role "mestre" na coleção 'rpg_users' (Seu caso atual)
+    // 3. OU Se tem a role "mestre" no Token (Custom Claims)
+    function isMestre() {
+      return isAdmin() || 
+             (exists(/databases/$(database)/documents/rpg_users/$(request.auth.uid)) && 
+              get(/databases/$(database)/documents/rpg_users/$(request.auth.uid)).data.role == "mestre") ||
+             (request.auth.token.keys().hasAny(['role']) && request.auth.token.role == 'mestre');
+    }
+
+    // Funções de legado (mantidas para não quebrar seu sistema antigo)
+    function isPrivilegedUser() {
+      return isProfessor() || (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().Moderador == true);
+    }
+    
+    function isModerator() {
+      return isPrivilegedUser();
+    }
+    
+    function isCoordenacao() {
+      return isAdmin() || (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().Coordenacao == true);
+    }
+    
+    function isProfessor() {
+      return isCoordenacao() || (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().Professor == true);
+    }
+    
+    function isUserAdminOrManager() {
+       return isAdmin() || isCoordenacao() || isProfessor() || isModerator();
+    }
+
+
+function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isStaff() {
+      return request.auth != null && (
+        userDoc().Admin == true || userDoc().Moderador == true ||
+        userDoc().Professor == true || userDoc().Coordenacao == true
+      );
+    }
+    // ---------------------- BLOCOS DE REGRAS ----------------------
+    // --------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+		// =======================================================================
+    // REGRAS: MURAL DE HISTÓRIAS DO MESTRE
+    // =======================================================================
+    match /historias_mestre/{documentoId} {
+      
+      // Permite criar apenas se o usuário estiver logado e colocar o seu próprio UID no campo idMestre
+      allow create: if request.auth != null 
+                    && request.resource.data.idMestre == request.auth.uid;
+      
+      // Permite LER se a história for do usuário logado OU se a história for pública
+      allow read: if request.auth != null 
+                  && (resource.data.idMestre == request.auth.uid || resource.data.isPublic == true);
+      
+      // Permite ATUALIZAR ou DELETAR apenas se o documento pertencer ao UID do usuário logado
+      allow update, delete: if request.auth != null 
+                            && resource.data.idMestre == request.auth.uid;
+      
+      // Regra de Exceção para o ADMIN Geral do seu sistema
+      allow read, write: if isAdmin();
+    }
+
+
+		// ------------------------------------------------------------------
+    // --- REGRAS DA LOJA DE AURA ---
+    // ------------------------------------------------------------------
+
+    // Vitrine de Artefatos (Itens da Loja)
+    match /loja_itens/{itemId} {
+      // Todos os usuários logados podem ver os itens à venda
+      allow read: if isAuthenticated();
+      // Apenas professores, coordenação e admins podem forjar, editar ou banir itens
+      allow write: if isAdmin() || isCoordenacao() || isProfessor();
+    }
+
+    // Registro de Pactos/Aquisições (Transações de Compra)
+    match /loja_compras/{compraId} {
+      // Alunos só podem ler as próprias compras; Staff pode ler o histórico de todos
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.alunoUid || isAdmin() || isCoordenacao() || isProfessor());
+      // O sistema pode criar o log no momento da transação (compra)
+      allow create: if isAuthenticated() && request.resource.data.alunoUid == request.auth.uid;
+      // Registros financeiros do jogo são imutáveis, exceto se o Admin Supremo precisar intervir
+      allow update, delete: if isAdmin();
+    }
+
+
+		match /loja_uso_itens/{logId} {
+      // Aluno lê seus próprios usos, Staff lê tudo
+      allow read: if isAuthenticated() && (resource.data.alunoUid == request.auth.uid || isProfessor());
+      
+      // Apenas o próprio aluno pode criar o log de uso (no momento da ação)
+      allow create: if isAuthenticated() && request.resource.data.alunoUid == request.auth.uid;
+      
+      // Logs de uso são imutáveis
+      allow update, delete: if isAdmin();
+    }
+    
+    match /logs_pedagogicos/{logId} {
+      // 1. O Aluno pode ler os seus próprios logs. Staff pode ler os de todos os alunos.
+      allow read: if isAuthenticated() && (resource.data.alunoUid == request.auth.uid || isProfessor() || isCoordenacao() || isAdmin());
+      
+      // 2. O Aluno só pode CRIAR o log se o UID gravado for o dele mesmo (evita forjar o log em nome de outro)
+      allow create: if isAuthenticated() && request.resource.data.alunoUid == request.auth.uid;
+      
+      // 3. Apenas a equipe (Professor, Coordenação, Admin) pode atualizar (ex: mudar o status de "pendente" para "aplicado") ou deletar.
+      allow update, delete: if isAuthenticated() && (isProfessor() || isCoordenacao() || isAdmin());
+    }
+
+
+
+
+
+match /votacoes/{votacaoId}/votos/{uid} {
+  // Qualquer usuário logado pode ler os votos para compor o ranking
+  allow read: if request.auth != null;
+  
+  // O usuário só pode criar o seu próprio voto
+  allow create: if request.auth != null && request.auth.uid == uid;
+  
+  // Apenas admins podem atualizar ou deletar
+  allow update, delete: if request.auth != null && 
+    (request.auth.token.admin == true || request.auth.token.Admin == true);
+}
+
+
+match /pesquisas/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+      match /perguntas/{p} { allow read: if true; allow write: if isStaff(); }
+      match /respostas/{r} { allow read: if true; allow create: if true; allow update, delete: if false; }
+    }
+
+
+
+
+
+
+match /config/votacao { allow read: if true; allow write: if request.auth != null; }
+match /votacoes/{id} {
+  allow read: if true;
+  allow write: if request.auth != null;   // admin/mod criarem
+  match /votos/{uid} { allow read: if true; allow create, update: if request.auth.uid == uid; }
+}
+
+
+
+
+
+    // ------------------------------------------------------------------
+    // --- AVALIAÇÕES DIGITAIS: configuração, questões e gabaritos ---
+    // ------------------------------------------------------------------
+    match /avaliacoes_digitais/{avaliacaoId} {
+      allow read: if isAuthenticated();
+      allow write: if isProfessor();
+
+      match /questoes/{questaoId} {
+        allow read: if isAuthenticated();
+        allow write: if isProfessor();
+      }
+
+      // Gabarito: só a equipe lê. O aluno nunca lê; a correção roda no servidor (Admin SDK).
+      match /gabaritos/{questaoId} {
+        allow read, write: if isProfessor();
+      }
+    }
+
+
+
+    // ------------------------------------------------------------------
+    // --- AVALIAÇÕES DIGITAIS: entregas dos alunos ---
+    // ------------------------------------------------------------------
+    match /avaliacoes_entregas/{entregaId} {
+
+      // Professor lê tudo; aluno lê só a própria entrega
+      allow read: if isProfessor() || (isAuthenticated() && resource.data.alunoUid == request.auth.uid);
+
+      // Aluno cria a própria entrega (arquivo ou registro de saída),
+      // sem poder definir nota, finalização ou status de correção
+      allow create: if isAuthenticated()
+        && request.resource.data.alunoUid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+            'avaliacaoId', 'alunoUid', 'alunoNome', 'turmaAluno', 'status',
+            'arquivoNome', 'arquivoURL', 'dataEnvio',
+            'countCopy', 'countPrint', 'countInspect', 'countTrocaAba', 'saidasQuestoes'
+           ])
+        && request.resource.data.status in ['pendente', 'entregue'];
+
+      // Professor atualiza qualquer campo (nota, feedback, devolução)
+      allow update: if isProfessor();
+
+      // Aluno só incrementa os contadores de saída (nunca diminui)
+      allow update: if isAuthenticated()
+        && resource.data.alunoUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['countCopy', 'countPrint', 'countInspect', 'countTrocaAba', 'saidasQuestoes'])
+        && request.resource.data.get('countCopy', 0) >= resource.data.get('countCopy', 0)
+        && request.resource.data.get('countPrint', 0) >= resource.data.get('countPrint', 0)
+        && request.resource.data.get('countInspect', 0) >= resource.data.get('countInspect', 0)
+        && request.resource.data.get('countTrocaAba', 0) >= resource.data.get('countTrocaAba', 0)
+        && request.resource.data.get('saidasQuestoes', {}).size() >= resource.data.get('saidasQuestoes', {}).size();
+
+      // Aluno envia o arquivo só se a entrega estiver pendente (stub) ou devolvida pelo professor
+      allow update: if isAuthenticated()
+        && resource.data.alunoUid == request.auth.uid
+        && resource.data.status in ['pendente', 'devolvido']
+        && request.resource.data.status == 'entregue'
+        && request.resource.data.notaAtribuida == null
+        && request.resource.data.feedbackProfessor == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['arquivoNome', 'arquivoURL', 'dataEnvio', 'status', 'notaAtribuida', 'feedbackProfessor']);
+
+      allow delete: if isProfessor();
+    }
+
+
+
+
+
+
+    
+
+    // ------------------------------------------------------------------
+    // --- INÍCIO DAS NOVAS REGRAS PARA O SISTEMA DE PROVAS ---
+    // (Utilizando suas funções de ajuda existentes)
+    // ------------------------------------------------------------------
+    
+    // --- REGRAS PARA O BANCO DE QUESTÕES (Mestras) ---
+    match /bancoQuestoes/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+
+    // REGRA 1: PROVAS CADASTRADAS
+    match /provasCadastradas/{provaId} {
+      // Admin pode gerenciar o documento principal
+      allow write: if isAdmin();
+      
+      // *** ESTA É A LINHA QUE FALTAVA ***
+      // O Aluno precisa ler o doc principal (para ver status, turma, etc.)
+      allow read: if isAuthenticated(); 
+      // *** FIM DA CORREÇÃO ***
+
+      // REGRA 1A: QUESTÕES PÚBLICAS (O ALUNO PODE LER)
+      match /questoes_publicas/{questaoId} {
+        allow write: if isAdmin();
+        allow read: if isAuthenticated(); 
+      }
+
+      // REGRA 1B: GABARITO (O ALUNO NÃO PODE LER)
+      match /questoes_gabarito/{questaoId} {
+        allow read, write: if isAdmin(); 
+      }
+      
+      // REGRA 1C: (Legado) Coleção 'questoes' antiga
+      match /questoes/{questaoId} {
+          allow read, write: if isAdmin();
+      }
+    }
+    
+
+    // REGRA 2: PROVAS RESPONDIDAS (O ALUNO PODE CRIAR)
+    match /provasRespondidas/{provaId} {
+      allow read, write: if false; 
+
+      match /respostasAlunos/{userId} {
+        allow create: if isAuthenticated() && request.auth.uid == userId;
+        allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+        allow update: if isAdmin();
+        allow delete: if isAdmin(); 
+      }
+    }
+
+
+    // --- REGRAS PARA AS PROVAS RESPONDIDAS (Submissões dos Alunos) ---
+    
+    // Função de ajuda local para verificar se o aluno pode submeter a prova
+    function isProvaAbertaParaAlunoOnCreate(provaId) {
+        let prova = get(/databases/$(database)/documents/provasCadastradas/$(provaId)).data;
+        let userData = getUserData(); // Sua função
+        // Verifica se a prova está com status 'aberta' E
+        // se a turma do aluno está na lista de turmas da prova.
+        return prova.status == 'aberta' && 
+               userData.turma in prova.turmasAplicacao;
+    }
+
+    // ------------------------------------------------------------------
+    // --- REGRAS DO BLOG TECH ---
+    // ------------------------------------------------------------------
+    
+    // Regras para as Categorias do Blog
+    match /blog_categorias/{catId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isUserAdminOrManager(); // Moderadores e superiores podem criar/editar
+      allow delete: if isAdmin() || isProfessor(); // Apenas Admin e Prof excluem
+    }
+
+    // Regras para os Artigos do Blog
+    match /blog_posts/{postId} {
+      allow read: if isAuthenticated();
+      
+      // Criação liberada para Moderador, Professor, Coordenação e Admin
+      allow create: if isUserAdminOrManager();
+      
+      // Update liberado para qualquer autenticado (Necessário para os Alunos poderem computar Views e enviar as Avaliações com Estrelas), mas edição de texto real no front-end é travada no JS.
+      allow update: if isAuthenticated();
+      
+      // Exclusão estrita apenas para Professor e Admin
+      allow delete: if isAdmin() || isProfessor();
+    }
+
+
+	// -----------------------------------------------------------------
+    // --- REGRAS PARA A COLEÇÃO 'podcasts_kazenski' ---
+    // -----------------------------------------------------------------
+    match /podcasts_kazenski/{podcastId} {
+    
+      // LEITURA: Qualquer pessoa (logada ou não) pode ler a lista de podcasts.
+      allow read: if true;
+      
+      // CRIAÇÃO: Apenas usuários autenticados com função de Professor (ou superior) podem criar.
+      allow create: if isAuthenticated() && isProfessor()
+                    // Garante que os campos obrigatórios sejam definidos na criação
+                    && request.resource.data.titulo is string
+                    && request.resource.data.criador is string
+                    && request.resource.data.autorUID == request.auth.uid
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time
+                    && request.resource.data.numVotos == 0
+                    && request.resource.data.somaVotos == 0;
+                    
+      // ATUALIZAÇÃO:
+      allow update: if isAuthenticated() && 
+                    (
+                      // Opção 1: É um Professor (ou superior) editando os dados.
+                      (
+                        isProfessor() && 
+                        // Impede que o admin altere os campos de votação ou autoria
+                        request.resource.data.autorUID == resource.data.autorUID &&
+                        request.resource.data.numVotos == resource.data.numVotos &&
+                        request.resource.data.somaVotos == resource.data.somaVotos &&
+                        request.resource.data.updatedAt == request.time
+                      ) ||
+                      // Opção 2: É um usuário logado atualizando *apenas* a votação (via transação)
+                      (
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['somaVotos', 'numVotos'])
+                      )
+                    );
+      
+      // EXCLUSÃO: Apenas usuários com função de Professor (ou superior) podem deletar.
+      allow delete: if isAuthenticated() && isProfessor();
+      
+      
+      // --- SUBCOLEÇÃO DE VOTOS ---
+      // Armazena quem votou e qual nota deu, para evitar votos duplicados
+      // e permitir a alteração do voto.
+      match /votos/{userId} {
+      
+        // Ninguém precisa ler a lista de votos, apenas o seu próprio voto.
+        allow list: if false;
+        
+        // Permite ao usuário ler o seu próprio voto (se o app precisar)
+        allow get: if isAuthenticated() && request.auth.uid == userId;
+        
+        // Permite ao usuário criar ou atualizar o seu próprio documento de voto.
+        allow write: if isAuthenticated() && request.auth.uid == userId
+                      // Garante que o usuário está enviando um 'rating' válido
+                      && request.resource.data.rating is number
+                      && request.resource.data.rating >= 0
+                      && request.resource.data.rating <= 5;
+      }
+    }
+
+		// ======================================================
+    // COLEÇÃO DE AUDITORIA E LOGS (Trilha de Atividades)
+    // ======================================================
+    match /logs_usuarios/{logId} {
+      // 1. O Aluno só pode CRIAR um log se estiver logado e o "uid" gravado for realmente o dele (evita fraudes)
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.uid;
+      
+      // 2. Apenas a equipe técnica/pedagógica pode LER a lista de logs para acompanhar os alunos
+      allow read: if isAuthenticated() && isUserAdminOrManager();
+      
+      // 3. Logs são imutáveis: Ninguém pode alterar um log depois de gravado.
+      allow update: if false;
+      
+      // 4. Apenas o Administrador supremo pode apagar logs antigos se precisar limpar o banco
+      allow delete: if isAdmin();
+    }
+
+
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == userId;
+      // Permite que um moderador crie um novo documento de usuário
+      allow create: if isModerator() && request.resource.data.cadastradoPor.uid == request.auth.uid;
+      // Permite update se for o próprio usuário, ou um Admin/Privilegiado
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isPrivilegedUser());
+      allow delete: if isAdmin();
+      allow list: if isAuthenticated();
+    }
+        
+    // Coleção NOVOS CADASTROS (PENDENTES)
+    match /novosCadastrosToDo/{documentId} {
+      allow create: if true;
+      allow read: if true; // PERMITE LEITURA PÚBLICA PARA ESTA TELA
+      allow update, delete: if isUserAdminOrManager(); // Apenas Moderadores podem escrever
+    }
+    
+    // Permite leitura pública para coleções de configuração
+    match /disciplinasCadastradas/{docId} {
+      allow read: if true;
+      allow write: if isModerator();
+    }
+    
+    match /escolasCadastradas/{docId} {
+      allow read: if true;
+      allow write: if isModerator();
+    }
+
+    match /planosDeEnsino/{planoId} {
+      allow read, update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Regras para a coleção de materiais didáticos
+    match /materiaisDidaticos/{materialId} {
+      allow read; // Todos podem ler
+      allow create: if isProfessor(); 
+      // Update/Delete: somente o autor (email), Coordenação ou Admin
+      allow update, delete: if isCoordenacao() || resource.data.autorEmail == request.auth.token.email;
+    }
+    
+    // Coleção para as atualizações do site
+    match /manutencoesSite/{documentId} {
+      allow read; // Todos podem ler
+      allow create, update, delete: if request.auth.token.email == "kazenski.developer@gmail.com";
+    }
+    
+		// Coleção JOGO SHOW DO NOTÃO (Escrita para Professor e superiores)
+    match /jogoShowDoNotao/{perguntaId} {
+      allow read: if true; // Todos podem ler (se for um jogo)
+      allow create: if isProfessor(); 
+      // Update/Delete: somente o autor (email), Coordenação ou Admin
+      allow update, delete: if isCoordenacao() || resource.data.autorEmail == request.auth.token.email;
+    }
+    
+    match /atualizacoes/{documentId} {
+      allow read: if true;
+      allow create, update: if isPrivilegedUser(); // Criação e edição para Moderadores/Privilegiados
+      allow delete: if isCoordenacao(); // Exclusão apenas para Coordenação ou Admin
+    }
+    
+    // Coleção AVISOS COLEGIO (Escrita para Coordenação e Admin)
+    match /avisos_colegio/{avisoId} {
+      allow read: if isAuthenticated();
+      allow write: if isCoordenacao();
+    }
+
+    match /posts/{postId} {
+      allow read: if 
+        // Bloco 1: Regra para Visitantes
+        (
+            resource.data.postPublico == true && 
+            resource.data.exibir == true && 
+            resource.data.oculto == false
+        )
+
+        // Bloco 2: Regra para Alunos
+        || (
+            isAuthenticated() && 
+            resource.data.exibir == true &&
+            resource.data.oculto == false
+        )
+
+        // Bloco 3: Regra para Moderadores
+        || (isAuthenticated() && isModerator());
+        
+      allow create: if isAuthenticated()
+                      && request.resource.data.exibir == false
+                      && request.resource.data.autorUID == request.auth.uid;
+      
+      allow update: if isAuthenticated() && (isLiking() || isApproving() || isEditingPost());
+      
+      // Agora permite que o Admin ou qualquer usuário Privilegiado (Moderador) delete/rejeite o post
+      allow delete: if isAuthenticated() && (isAdmin() || isPrivilegedUser());
+      
+      function isLiking() {
+        return request.resource.data.elogios == resource.data.elogios + 1 &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['elogios', 'elogiosDetalhados']);
+      }
+      
+      function isApproving() {
+        return isPrivilegedUser() &&
+               request.resource.data.exibir == true && resource.data.exibir == false &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['exibir', 'aprovado']);
+      }
+
+      function isEditingPost() {
+        // Verifica se é o autor do post
+        let isAuthor = resource.data.autorUID == request.auth.uid;
+
+        // Permite a edição se for um Usuário Privilegiado OU o próprio Autor
+        return (isPrivilegedUser() || isAuthor) &&
+               request.resource.data.diff(resource.data).affectedKeys().subsetOf(['titulo', 'conteudo']);
+     }
+      
+      match /elogiosUser/{userId} { allow read: if isAuthenticated(); allow write: if isAuthenticated() && request.auth.uid == userId; }
+      match /elogiosIP/{ipAddress} { allow read: if isAuthenticated(); allow write: if isAuthenticated(); }
+    }
+
+    match /notas/{userId} {
+      // **ALTERADO**: Aluno pode ler as próprias notas. Professor e Admin podem ler e atualizar.
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isProfessor());
+      allow create: if isModerator();
+      // **ALTERADO**: Apenas professor ou superior pode atualizar as notas de um aluno.
+      allow update: if isProfessor();
+    }
+
+    // Coleção PLANOS SEMANAIS (Somente Admin)
+    match /planos_semanais/{documentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Coleção PROJETOS SITE (Regra de email fixo)
+    match /projetos_site/{document=**} {
+      allow read: if true; 
+      allow write: if isAuthenticated() && request.auth.token.email == "kazenski1997@gmail.com";
+    }
+    
+    // Coleção TURMAS CADASTRADAS (Leitura para todos, escrita para Admin)
+    match /turmasCadastradas/{turmaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Coleção TITULOS CADASTRADOS (Escrita para Usuários Privilegiados)
+    match /titulosCadastrados/{tituloId} {
+      allow read: if isAuthenticated();
+      allow write: if isPrivilegedUser();
+    }
+
+		// Coleção PRESENÇAS
+    match /presencas/{presencaId} {
+      // **ALTERADO**: Aluno pode ler a presença da sua turma. Professor/Admin podem ler e escrever tudo.
+      allow read: if isAuthenticated() && (
+        isProfessor() ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.turma == resource.data.turma
+      );
+      // **ALTERADO**: Apenas professor ou superior pode escrever.
+      allow create, update, delete: if isProfessor();
+    }
+
+    match /turmasCadastradas/{turmaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // Coleção AVALIAÇÃO PROJETOS DETALHADO (Escrita para Professor e superiores)
+    match /avaliacao_projetos_detalhado/{alunoId} {
+      allow read, write: if isAuthenticated() && (isAdmin() || isProfessor());
+    }
+    
+    // Coleção EDIÇÕES JORNAL (Escrita para Moderador e superiores)
+    match /edicoesJornal/{edicaoId} {
+      allow read: if resource.data.publicado == true || (isAuthenticated() && isModerator());
+      allow write: if isAuthenticated() && isModerator();
+    }
+    
+    match /mail/{documentId} {
+      allow create: if isModerator() || isAdmin();
+      allow read, update, delete: if false;
+    }
+
+    match /questoes/{questaoId} {
+  allow read: if isAuthenticated();
+  allow write: if isProfessor();
+}
+match /gabaritos/{questaoId} {
+  allow read, write: if isProfessor();
+}
+
+    // Regras para a coleção de atividades do Kanban
+    match /kanban_atividades/{taskId} {
+      // Cria se estiver logado
+      allow create: if isAuthenticated() && request.resource.data.userIdCriador == request.auth.uid;
+      
+      // Lê ou Atualiza se for o criador OU se o UID dele estiver na lista de compartilhamento
+      allow read, update: if isAuthenticated() && (
+        resource.data.userIdCriador == request.auth.uid ||
+        request.auth.uid in resource.data.sharedWithUserIds
+      );
+      
+      // Apenas o dono original pode excluir o card permanentemente
+      allow delete: if isAuthenticated() && resource.data.userIdCriador == request.auth.uid;
+    }
+    
+    match /posts_images/{userId}/{fileName} {
+      allow read;
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    match /anotacoes_pessoais/{anotacaoId} {
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.userId;
+      allow read: if isAuthenticated() &&
+                      (
+                        resource.data.userId == request.auth.uid || 
+                        (resource.data.sharedWithUserIds is list && request.auth.uid in resource.data.sharedWithUserIds) ||
+                        (resource.data.sharedWithTurmaIds is list && getUserData().turma in resource.data.sharedWithTurmaIds)
+                      );
+      allow update: if isAuthenticated() && (
+          resource.data.userId == request.auth.uid || 
+          request.auth.uid in resource.data.sharedWithUserIds
+        );
+  		allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /calendarioAnual/{eventId} {
+      allow read: if isAuthenticated() && (isAdmin() || resource.data.visibilidade == 'todos' || (resource.data.visibilidade == 'turmas_especificas' && resource.data.turmasAlvo.hasAny([getUserData().turma])));
+      allow write: if isAuthenticated() && isAdmin();
+    }
+
+    match /conjuntosDeAnotacoes/{document=**} {
+      allow read, create: if isAuthenticated();
+    }
+    
+    match /carrossel_de_conteudos/{docId} {
+      allow read: if true; allow write: if isAdmin();
+    }
+    match /carrossel_de_conteudos_base/{docId} {
+      allow read: if true; allow write: if isAdmin();
+    }
+    match /carrossel_de_conteudos_extra/{docId} {
+      allow read: if true; allow write: if isAdmin();
+    }
+    
+    match /jogo_trilha_misteriosa/{jogoId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.idProfessorCriador == request.auth.uid;
+      allow update, delete: if isAuthenticated() && resource.data.idProfessorCriador == request.auth.uid;
+    }
+    
+    match /progresso_alunos_jogo_trilha_misteriosa/{progressoId} {
+      allow read: if isAuthenticated() && request.auth.uid == resource.data.alunoId;
+      allow create: if isAuthenticated() && request.resource.data.alunoId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.alunoId == request.auth.uid;
+      allow delete: if false;
+    } 
+
+    // Regra para a coleção AULAS
+    match /aulas/{aulaId} {
+      // **ALTERADO**: Simplificado para usar a sua função isProfessor().
+      allow create: if isProfessor();
+
+      // Permite ler, atualizar ou deletar se o usuário estiver logado (pode ser ajustado depois)
+      allow read, update, delete: if request.auth != null; 
+    } 
+    
+    match /musicas/{musicaId} {
+      allow read: if true;
+      allow write: if isAuthenticated() && isAdmin();
+    }
+    
+    // Regra global para coleções não especificadas - CUIDADO
+    //Esta regra é muito permissiva para leitura. Considere restringir se necessário.
+    // Coleção GENÉRICA (Regra de segurança padrão)
+    match /{colecao}/{docId} {
+  allow read: if isAuthenticated();
+  allow write: if isAdmin() || isCoordenacao() || isProfessor();
+}
+    
+    match /tcg_cartas/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+    
+    
+    
+    
+    
+    
+
+
+
+
+
+    
+    
+    
+    
+    //REGRAS DE RPG
+    
+    
+    // --- Regras para Armas Espirituais (EGO) ---
+    // Leitura pública (para jogadores verem), Escrita restrita ao Admin
+    match /rpg_armasEspirituais/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email == "kazenski.developer@gmail.com";
+    }
+    match /rpg_habilidadesEspirito/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email == "kazenski.developer@gmail.com";
+    }
+    match /rpg_tabelaXpEspirito/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email == "kazenski.developer@gmail.com";
+    }
+    
+    // Regra para os Templates das Árvores (Constelações)
+    match /rpg_constelacoes_templates/{document} {
+      // Qualquer um autenticado pode ler (para desenhar na tela do jogador)
+      allow read: if request.auth != null;
+      // APENAS o admin (seu email) pode criar ou editar os layouts
+      allow write: if request.auth.token.email == "kazenski.developer@gmail.com";
+    }
+    
+    // --- REGRAS PARA O SISTEMA DE NOVIDADES/ATUALIZAÇÕES (IMPERIALL) ---
+    match /rpg_atualizacoes_sistema/{docId} {
+      // Leitura pública: todos devem ver as novidades
+      allow read: if true;
+      // Escrita: Apenas Admin (você)
+      allow write: if isAdmin();
+    }
+    
+    match /rpg_combate_ativo/{document=**} {
+      allow read: if request.auth != null;
+      // O ideal seria permitir update apenas nos campos do próprio token se for jogador,
+      // mas para manter simples num arquivo só, permitimos write para autenticados
+      // e validamos a lógica no Javascript.
+      allow write: if request.auth != null; 
+    }
+    
+    // Permite que qualquer pessoa veja os monstros na arenade combate
+    match /rpg_fichasNPCMonstros/{docId} {
+      allow read: if true;
+      allow create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+    
+    // Regra para Raças de Monstros
+    match /rpg_racasMonstros/{docId} {
+      allow read: if true;
+      allow write: if isMestre();
+    }
+    
+    // Regra para Ambientes/Terrenos
+    match /rpg_terrenosBonus/{docId} {
+      allow read: if true;
+      allow write: if isMestre();
+    }
+    
+    // Permite que qualquer pessoa veja o dia/hora do mundo
+    match /rpg_world_state/main { allow read: if true; }
+    
+    // Permite listar as cidades/vilas no dropdown
+    match /rpg_locations/{document=**} { allow read: if true; }
+    
+    // Permite ver quais eventos (chuvas, ataques) estão ativos
+    match /rpg_events/{document=**} { allow read: if true; }
+    
+    // Permite saber a estação do ano atual
+    match /rpg_seasons/{document=**} { allow read: if true; }
+    
+    
+    match /rpg_sessions/{sessionId} {
+      // Qualquer um logado pode ler
+      allow read: if request.auth != null;
+
+      // PERMISSÃO DE ESCRITA:
+      // 1. O dono da sessão (Mestre)
+      // 2. OU Qualquer usuário logado (Para que os Jogadores consigam mover tokens)
+      // Nota: Como 'playerIds' contém IDs de Ficha e não de Usuário, 
+      // verificamos apenas se o usuário está logado para não travar o jogo.
+      allow update: if request.auth != null;
+
+      // Criar e Deletar continua restrito ao dono (Mestre)
+      allow create: if request.auth != null;
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      
+      // ADICIONE ESTE BLOCO AQUI DENTRO:
+      match /chat_log/{messageId} {
+        allow read, write: if request.auth != null;
+      }
+      
+    }
+    
+    
+    // Regras para Lojas
+    match /rpg_lojas/{lojaId} {
+      // Qualquer um pode ler as lojas para ver o estoque
+      allow read: if true;
+
+      // Apenas ADMIN pode criar ou deletar lojas
+      allow create, delete: if request.auth.token.email == "kazenski.developer@gmail.com";
+
+      // Atualização: Permitida para jogadores APENAS se for para diminuir estoque (compra)
+      // Mas para simplificar o desenvolvimento e manter a função de compra no front-end,
+      // permitimos update para logados, mas você deve confiar que o front-end do jogador é o único usado.
+      // Para segurança total, a compra deveria ser uma Cloud Function.
+      allow update: if request.auth != null; 
+    }
+
+    // Regras para Economia (Vendas)
+    match /rpg_economia_vendas/{docId} {
+      allow create: if request.auth != null;
+      allow read: if request.auth.token.email == "kazenski.developer@gmail.com";
+    }
+
+    // --- COLEÇÕES DOS JOGADORES ---
+    // 1. Grupos e Caminhos
+    match /rpg_group_locations/{document} {
+      // Permite leitura para qualquer um (ou apenas autenticados anonimamente)
+      allow read: if request.auth != null;
+      // Apenas o mestre (você) deve escrever, mas por segurança, bloqueamos escrita pública
+      allow write: if false; 
+    }
+
+    // 2. Locais do Mundo (Cidades, etc)
+    match /rpg_locations/{document} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    
+    // ------------------------------------------------------------------
+    // --- REGRAS PARA O NOVO SISTEMA DE BACKUP DO RPG ---
+    // ------------------------------------------------------------------
+    
+    // As regras a seguir permitem que apenas administradores (usando sua função isAdmin)
+    // possam ler e escrever nas coleções de backup. Isso é necessário para
+    // as operações de "Copiar para Backup" e "Importar do Backup".
+
+    match /rpg_classes_backup/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /rpg_habilidades_backup/{docId} {
+      allow read, write: if isAdmin();
+    }
+    
+    match /rpg_profissoes_backup/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /rpg_racas_backup/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /rpg_subclasses_backup/{docId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // ------------------------------------------------------------------
+    // --- FIM DAS REGRAS PARA O NOVO SISTEMA DE BACKUP DO RPG ---
+    // ------------------------------------------------------------------
+    
+    
+    // --- REGRAS PARA AS NOTÍCIAS DO RPG ---
+    match /rpg_noticias/{docId} {
+      // Leitura: Qualquer pessoa pode ler as notícias.
+      allow read: if true;
+      
+      // Criar e Atualizar: Apenas usuários "Privilegiados" (Moderador, Professor, Coord, Admin)
+      allow create, update: if isAuthenticated() && isPrivilegedUser();
+      
+      // Deletar: Apenas "Coordenação" (Coordenação ou Admin)
+      allow delete: if isAuthenticated() && isCoordenacao();
+    }
+    
+    
+    // Coleção principal de locais
+    match /rpg_assentamentos/{assentamentoId} {
+      // Todos logados podem ler (para o Compêndio)
+      allow read: if isAuthenticated();
+      // Apenas Mestres podem criar, editar ou deletar
+      allow write: if isMestre();
+
+      // Sub-coleções
+      match /estabelecimentos/{estId} {
+        allow read: if isAuthenticated();
+        allow write: if isMestre();
+      }
+
+      match /missoes/{missaoId} {
+        allow read: if isAuthenticated();
+        allow write: if isMestre();
+      }
+    }
+    
+    // Coleções de suporte (Raças, etc.)
+    match /rpg_racas/{racaId} {
+      allow read: if isAuthenticated();
+      allow write: if isMestre(); // Apenas Mestres podem criar/editar raças
+    }
+    
+    
+    match /rpg_de_mesa/{fichaId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+    
+    // --- CORREÇÃO APLICADA ---
+    match /rpg_racas/{docId} {
+      // ALTERADO: Qualquer pessoa (logada ou não) pode ler a lista
+      allow read: if true; 
+      // Apenas admins podem criar, editar ou deletar 
+      allow write: if isAdmin();
+    }
+    
+    // --- CORREÇÃO APLICADA ---
+    match /rpg_classes/{docId} {
+      // ALTERADO: Qualquer pessoa (logada ou não) pode ler a lista de classes
+      allow read: if true;
+      // Apenas admins podem criar, editar ou deletar classes
+      allow write: if isAdmin();
+    }
+    
+    // --- REGRA ADICIONADA ---
+    // Coleção de Profissões
+    match /rpg_profissoes/{docId} {
+      // ADICIONADO: Permite leitura pública para o Character Creator
+      allow read: if true;
+      // ADICIONADO: Apenas Admins podem escrever
+      allow write: if isAdmin();
+    }
+
+    match /rpg_historias/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /rpg_pergaminhos/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /rpg_desafios/{docId} { allow read: if true; allow write: if isAdmin(); }
+    match /rpg_dicas/{docId} { allow read: if true; allow write: if isAdmin(); }
+    
+    // --- REGRAS PARA AS COLEÇÕES DO SISTEMA DE RPG ---
+
+    // Regra para as Configurações do RPG (Tabela de XP)
+    // Permite que qualquer pessoa leia, mas NINGUÉM escreva pelo app.
+    // As alterações devem ser feitas apenas pelo console do Firebase.
+    match /rpg_configuracoes/{configId} {
+      allow read: if true; // Mantém a leitura pública para o jogo
+      allow write: if isAuthenticated(); // PERMITE que administradores salvem a tabela
+    }
+
+    // --- CORREÇÃO APLICADA ---
+    match /rpg_habilidades/{habilidadeId} {
+      // ALTERADO: Permite leitura pública para o Character Creator
+      allow read: if true; 
+      // Mantém a escrita apenas para Admins (isAdmin() já checa autenticação)
+      allow write: if isAdmin();
+    }
+
+    match /musicas_rpg/{musicaId} {
+      allow read: if true;
+
+      // Apenas esta linha foi alterada, usando sua função padrão 'isAuthenticated'.
+      allow write: if isAuthenticated();
+    }
+    
+    match /rpg_configuracoes/{docId} { allow read: if isAuthenticated(); allow write: if isAuthenticated(); }
+		match /rpg_efeitosGerais/{docId} { allow read: if true; allow write: if isMestre(); }    
+    
+    // REGRAS PARA A NOVA COLEÇÃO DE USUÁRIOS DO RPG
+    match /rpg_users/{userId} {
+       // O usuário pode ler o próprio documento para o painel validar a role
+       allow get: if request.auth != null && request.auth.uid == userId;
+       allow read, write: if isAdmin();
+    }
+    
+    // Regra para a Mochila dos Jogadores
+    match /rpg_itensMochila/{itemId} {
+      allow read: if true;
+      allow create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+    
+    match /rpg_itensMochila_backup/{itemId} {
+      allow read, create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+
+ 		match /rpg_fichas/{fichaId} {
+      // Qualquer um lê
+      allow read: if true;
+      
+      // Qualquer logado cria
+      allow create: if request.auth != null;
+      
+      // PERMISSÃO DE UPDATE:
+      allow update: if request.auth != null && (
+        resource.data.jogadorUid == request.auth.uid || 
+        isMestre() ||
+        // ⬇️ A MÁGICA AQUI: Permite que outros alterem APENAS o campo "mochila"
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mochila'])
+      );
+      
+      // Apenas MESTRE pode deletar
+			allow delete: if isAdmin();
+		}
+    
+    
+
+    // Regra para os tipos de item (usado para montar os slots)
+    match /rpg_itemTipos/{docId} { allow read: if true; allow write: if isMestre(); }
+    
+    match /rpg_raridadesItens/{docId} { allow read: if true; allow write: if isMestre(); }
+    
+    match /rpg_tiposItensMochila/{docId} { allow read: if true; allow write: if isMestre(); }
+    
+    match /rpg_itensCraftados/{docId} {
+      // Leitura pública (para todos verem no jogo)
+      allow read: if true;
+      
+      // Escrita restrita aos Mestres (Admin ou role='mestre')
+      allow create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+    
+    match /rpg_itensCadastrados/{itemId} {
+      allow read: if true;
+      allow create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+    
+    match /rpg_itensCadastrados_backup/{itemId} {
+      allow read, create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+    
+    
+    // ------------------------------------------------------------------
+    // --- NOVAS REGRAS PARA O SISTEMA DE RECURSOS E REPUTAÇÃO ---
+    // ------------------------------------------------------------------
+
+    // Regra para os Templates de Aliados (Ferreiros, Mercadores, etc.)
+    // Permite que jogadores leiam para ver as opções disponíveis na interface.
+    // Apenas o Admin (Mestre) pode criar ou editar os modelos.
+    match /rpg_aliados_templates/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Regra para os Templates de Estabelecimentos (Casas, Lojas, Castelos)
+    // Permite que jogadores leiam para ver o catálogo de construção.
+    // Apenas o Admin (Mestre) pode criar ou editar os modelos.
+    match /rpg_estabelecimentos_templates/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Regra para os Combates
+    match /rpg_combates/{combatId} {
+      // Permite que um mestre leia/escreva em UM combate específico
+      allow get, write: if isAuthenticated();
+
+      // PERMITE QUE O MESTRE LISTE OS COMBATES ATIVOS (list)
+      // Esta linha corrige o erro inicial de 'permission-denied'.
+      allow list: if isAuthenticated();
+
+    }
+    
+    match /rpg_entidadesPoderosas/{habilidadeId} {
+      // ALTERADO: Permite leitura pública para o Character Creator
+      allow read: if true; 
+      // Mantém a escrita apenas para Admins (isAdmin() já checa autenticação)
+      allow write: if isAdmin();
+    }
+    
+    match /rpg_Npcs/{npcId} {
+      // Leitura pública (para todos verem no jogo)
+      allow read: if true;
+      
+      // Escrita restrita aos Mestres (Admin ou role='mestre')
+      allow create, update: if isMestre();
+      allow delete: if isAdmin();
+    }
+    
+        
+    match /rpg_subclasses/{habilidadeId} {
+      // ALTERADO: Permite leitura pública para o Character Creator
+      allow read: if true; 
+      // Mantém a escrita apenas para Admins (isAdmin() já checa autenticação)
+      allow write: if isAdmin();
+    }
+    
+    
+    
+      
+  }
+		
+
+  }
+  

@@ -1,6 +1,6 @@
 import { db, storage } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, orderBy, query } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp, orderBy, query } from '../core/firebase.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from '../core/firebase.js';
 import { escapeHTML, compressImage } from '../core/utils.js';
 
 const COLLECTION_FICHAS = 'rpg_fichasNPCMonstros';
@@ -297,7 +297,7 @@ function renderItemGrids() {
     } else {
         availableDiv.innerHTML = availableItems.map(item => {
             const isSelected = currentDrops.hasOwnProperty(item.id);
-            const img = item.imagemUrl || "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/atualizacoes_sistema%2Fenvio.png?alt=media";
+            const img = item.imagemUrl || "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
             return `
                 <div onclick="window.cadastroMonstros.toggleDrop('${item.id}')" class="aspect-square bg-slate-900 rounded border cursor-pointer relative overflow-hidden group transition-all transform hover:scale-105 ${isSelected ? 'border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)] z-10 scale-105' : 'border-slate-700'}">
                     <img src="${img}" class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity">
@@ -315,7 +315,7 @@ function renderItemGrids() {
         selectedDiv.innerHTML = selectedIds.map(id => {
             const item = allItems.find(i => i.id === id);
             if (!item) return '';
-            const img = item.imagemUrl || "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/atualizacoes_sistema%2Fenvio.png?alt=media";
+            const img = item.imagemUrl || "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
             const qty = currentDrops[id];
             
             return `
@@ -483,7 +483,7 @@ window.cadastroMonstros = {
                 const file = fileInput.files[0];
                 const uploadTask = async () => {
                     try {
-                        if (existingUrl && existingUrl.includes('firebasestorage')) {
+                        if (existingUrl && existingUrl.includes('/storage/v1/object/')) {
                             try { await deleteObject(ref(storage, existingUrl)); } catch(e){}
                         }
                         // USO DA FUNÇÃO IMPORTADA (Sem window.)

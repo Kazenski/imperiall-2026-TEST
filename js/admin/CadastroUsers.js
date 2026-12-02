@@ -1,268 +1,197 @@
-import { db } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, updateDoc, serverTimestamp, query } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+// Painel Admin → Controle de Usuários.
+// Contas são criadas pelo próprio jogador ao entrar com Google (main.js cria
+// rpg_users/{uid} na 1ª vez). Aqui o admin ajusta o cargo e VINCULA uma conta nova
+// a um usuário antigo (do Firebase), para que ele herde o UID antigo e enxergue suas
+// fichas. A vinculação é feita pela RPC `vincular_conta_legada` (security definer,
+// só admin), que grava app_metadata.firebase_uid no auth.users.
+import { db, supabase } from '../core/firebase.js';
+import { collection, getDocs, doc, updateDoc, serverTimestamp, query } from '../core/firebase.js';
 import { escapeHTML } from '../core/utils.js';
 
 let usersCache = [];
-let secAuthInstance = null;
+let filtro = '';
 
-// Inicialização segura e sob demanda da instância secundária para evitar travamentos no carregamento do módulo
-function getSecondaryAuth() {
-    if (secAuthInstance) return secAuthInstance;
-    const firebaseConfig = {
-        apiKey: "AIzaSyDLvrHJrPvmqR5PTbn4B9FZO2nIt0iTTU0",
-        authDomain: "kazenski-a1bb2.firebaseapp.com",
-        projectId: "kazenski-a1bb2",
-        storageBucket: "kazenski-a1bb2.firebasestorage.app"
-    };
-    try {
-        const app = getApp("SecondaryAdminUsers");
-        secAuthInstance = getAuth(app);
-    } catch (e) {
-        const app = initializeApp(firebaseConfig, "SecondaryAdminUsers");
-        secAuthInstance = getAuth(app);
-    }
-    return secAuthInstance;
+function fmtData(v) {
+    const d = v?.toDate ? v.toDate() : (v ? new Date(v) : null);
+    return d && !isNaN(d) ? d.toLocaleDateString('pt-BR') : '—';
 }
 
 export async function renderCadastroUsersTab() {
     const container = document.getElementById('cadastro-users-content');
     if (!container) return;
 
-    try {
-        container.innerHTML = `
-            <div class="w-full h-full fade-in flex flex-col p-6 md:p-10 overflow-y-auto custom-scroll pb-16 bg-slate-950">
-                <header class="relative text-center mb-8 border-b border-slate-700 pb-6 w-full">
-                    <h1 class="text-4xl font-bold font-cinzel text-purple-500 tracking-widest drop-shadow-md">
-                        <i class="fas fa-users-cog mr-3"></i> Controle de Usuários
-                    </h1>
-                    <p class="text-slate-400 mt-2 text-sm italic">Gestão de acessos e criação de credenciais em lote</p>
-                </header>
+    container.innerHTML = `
+        <div class="w-full h-full fade-in flex flex-col p-6 md:p-10 overflow-y-auto custom-scroll pb-16 bg-slate-950">
+            <header class="relative text-center mb-8 border-b border-slate-700 pb-6 w-full">
+                <h1 class="text-4xl font-bold font-cinzel text-purple-500 tracking-widest drop-shadow-md">
+                    <i class="fas fa-users-cog mr-3"></i> Controle de Usuários
+                </h1>
+                <p class="text-slate-400 mt-2 text-sm italic">Cargos e vinculação das contas Google às contas antigas</p>
+            </header>
 
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-                    
-                    <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-xl lg:col-span-1">
-                        <h2 class="text-xl font-bold font-cinzel text-amber-400 mb-4 flex items-center gap-2">
-                            <i class="fas fa-file-import"></i> Cadastro em Lote
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-xl lg:col-span-1 space-y-4">
+                    <h2 class="text-xl font-bold font-cinzel text-amber-400 flex items-center gap-2">
+                        <i class="fas fa-link"></i> Vincular conta antiga
+                    </h2>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Quem entra com Google ganha uma <strong class="text-sky-400">conta nova</strong>. Escolha-a abaixo e
+                        aponte para o <strong class="text-amber-400">usuário antigo</strong> (Firebase): a conta nova passa a
+                        usar o UID antigo e vê as fichas dele. O jogador precisa sair e entrar de novo depois.
+                    </p>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Conta nova (Google)</label>
+                    <select id="vinc-nova" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-slate-200 outline-none focus:border-purple-500"></select>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Usuário antigo (Firebase)</label>
+                    <select id="vinc-antigo" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-xs text-slate-200 outline-none focus:border-purple-500"></select>
+                    <button onclick="window.userAdminTools.vincular()" id="btn-vincular"
+                        class="w-full bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-bold py-3 rounded uppercase tracking-wider text-xs transition-colors shadow-md flex items-center justify-center gap-2">
+                        <i class="fas fa-link"></i> Vincular
+                    </button>
+                    <div id="vinc-log" class="hidden p-3 bg-slate-950 rounded border border-slate-800 text-[10px] font-mono max-h-32 overflow-y-auto custom-scroll text-slate-400 space-y-1"></div>
+                </div>
+
+                <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-xl lg:col-span-2 flex flex-col min-h-[450px]">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                        <h2 class="text-xl font-bold font-cinzel text-amber-400 flex items-center gap-2">
+                            <i class="fas fa-list"></i> Usuários no Sistema
                         </h2>
-                        <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-                            Insira um usuário por linha no formato abaixo de forma exata:<br>
-                            <strong class="text-purple-400">email@dominio.com,senha123</strong>
-                        </p>
-                        
-                        <textarea id="bulk-users-input" rows="8" placeholder="jogador1@email.com,senha123&#10;jogador2@email.com,senha456" 
-                            class="w-full bg-slate-950 border border-slate-700 rounded p-3 text-xs text-slate-200 outline-none focus:border-purple-500 font-mono resize-none"></textarea>
-                        
-                        <button onclick="window.userAdminTools.executeBulkRegister()" id="btn-run-bulk"
-                            class="w-full mt-4 bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 rounded uppercase tracking-wider text-xs transition-colors shadow-md flex items-center justify-center gap-2">
-                            <i class="fas fa-user-plus"></i> Processar Cadastro
-                        </button>
-
-                        <div id="bulk-log-area" class="mt-4 p-3 bg-slate-950 rounded border border-slate-800 text-[10px] font-mono h-32 overflow-y-auto custom-scroll hidden text-slate-400 space-y-1">
+                        <div class="flex items-center gap-2">
+                            <input id="users-filtro" type="search" placeholder="Filtrar por e-mail, nome ou UID"
+                                class="bg-slate-950 border border-slate-700 rounded p-2 text-xs text-slate-200 outline-none focus:border-purple-500 w-56">
+                            <span id="users-count" class="text-xs font-mono bg-slate-950 border border-slate-800 px-2 py-1 rounded text-slate-400">…</span>
                         </div>
                     </div>
-
-                    <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-xl lg:col-span-2 flex flex-col min-h-[450px]">
-                        <div class="flex justify-between items-center mb-4">
-                            <h2 class="text-xl font-bold font-cinzel text-amber-400 flex items-center gap-2">
-                                <i class="fas fa-list"></i> Usuários no Sistema
-                            </h2>
-                            <span id="users-count" class="text-xs font-mono bg-slate-950 border border-slate-800 px-2 py-1 rounded text-slate-400">Carregando...</span>
-                        </div>
-
-                        <div class="overflow-x-auto border border-slate-800 rounded-lg bg-slate-950 flex-grow max-h-[500px] custom-scroll">
-                            <table class="w-full text-left text-xs border-collapse">
-                                <thead class="sticky top-0 bg-slate-900 text-purple-400 z-10 border-b border-slate-800 shadow-sm">
-                                    <tr>
-                                        <th class="p-3">Email do Usuário</th>
-                                        <th class="p-3">UID Firebase</th>
-                                        <th class="p-3 text-center w-36">Cargo (Role)</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="table-users-body" class="divide-y divide-slate-900 text-slate-300">
-                                    <tr>
-                                        <td colspan="3" class="text-center p-8 text-slate-500 italic">Buscando registros na base...</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                    <div class="overflow-x-auto border border-slate-800 rounded-lg bg-slate-950 flex-grow max-h-[560px] custom-scroll">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="sticky top-0 bg-slate-900 text-purple-400 z-10 border-b border-slate-800 shadow-sm">
+                                <tr>
+                                    <th class="p-3">Usuário</th>
+                                    <th class="p-3">UID</th>
+                                    <th class="p-3 text-center">Situação</th>
+                                    <th class="p-3 text-center w-36">Cargo</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-users-body" class="divide-y divide-slate-900 text-slate-300">
+                                <tr><td colspan="4" class="text-center p-8 text-slate-500 italic">Buscando registros...</td></tr>
+                            </tbody>
+                        </table>
                     </div>
-
                 </div>
             </div>
-        `;
+        </div>`;
 
-        await loadUsersList();
-    } catch (err) {
-        container.innerHTML = `
-            <div class="p-6 text-red-500 bg-red-950/20 border border-red-900 rounded-xl m-6">
-                <h3 class="font-bold font-cinzel text-lg mb-2">Erro de Renderização</h3>
-                <p class="text-sm">${err.message}</p>
-            </div>
-        `;
-    }
+    document.getElementById('users-filtro')?.addEventListener('input', (e) => { filtro = e.target.value.toLowerCase().trim(); renderTabela(); });
+    await loadUsersList();
+}
+
+function situacao(u) {
+    if (u.authId && u.vinculadoEm) return { txt: 'vinculada', cls: 'bg-emerald-900/40 text-emerald-300 border-emerald-500/30' };
+    if (u.authId) return { txt: 'conta nova', cls: 'bg-sky-900/40 text-sky-300 border-sky-500/30' };
+    return { txt: 'antiga (sem login)', cls: 'bg-amber-900/40 text-amber-300 border-amber-500/30' };
 }
 
 async function loadUsersList() {
+    try {
+        const snap = await getDocs(query(collection(db, 'rpg_users')));
+        usersCache = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
+            .sort((a, b) => (a.email || '').localeCompare(b.email || ''));
+        renderTabela();
+        renderSelects();
+    } catch (e) {
+        console.error('[Usuários]', e);
+        const tbody = document.getElementById('table-users-body');
+        if (tbody) tbody.innerHTML = `<tr><td colspan="4" class="text-center p-8 text-red-500">Erro ao listar usuários: ${escapeHTML(e.message || String(e))}</td></tr>`;
+    }
+}
+
+function renderTabela() {
     const tbody = document.getElementById('table-users-body');
     const countBadge = document.getElementById('users-count');
     if (!tbody) return;
-
-    try {
-        const snap = await getDocs(query(collection(db, "rpg_users")));
-        usersCache = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
-
-        if (countBadge) countBadge.textContent = `${usersCache.length} Usuários`;
-
-        if (usersCache.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="3" class="text-center p-8 text-slate-500 italic">Nenhum usuário encontrado na coleção rpg_users.</td></tr>`;
-            return;
-        }
-
-        usersCache.sort((a, b) => (a.email || '').localeCompare(b.email || ''));
-
-        tbody.innerHTML = usersCache.map(u => {
-            const role = u.role || 'jogador';
-            return `
-                <tr class="hover:bg-slate-900/40 transition-colors">
-                    <td class="p-3 font-bold text-slate-200">${escapeHTML(u.email || 'Sem Email')}</td>
-                    <td class="p-3 font-mono text-slate-500 text-[10px]">${u.uid}</td>
-                    <td class="p-2 text-center">
-                        <select onchange="window.userAdminTools.updateRole('${u.uid}', this.value)" 
-                            class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs outline-none focus:border-purple-500 font-bold ${role === 'admin' ? 'text-purple-400' : (role === 'mestre' ? 'text-red-400' : 'text-sky-400')}">
-                            <option value="jogador" ${role === 'jogador' ? 'selected' : ''}>Jogador</option>
-                            <option value="mestre" ${role === 'mestre' ? 'selected' : ''}>Mestre</option>
-                            <option value="admin" ${role === 'admin' ? 'selected' : ''}>Admin</option>
-                        </select>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-
-    } catch (e) {
-        console.error(e);
-        tbody.innerHTML = `<tr><td colspan="3" class="text-center p-8 text-red-500">Erro ao listar usuários da coleção.</td></tr>`;
+    const lista = usersCache.filter(u => !filtro || [u.email, u.emailLogin, u.nome, u.uid].some(v => String(v || '').toLowerCase().includes(filtro)));
+    if (countBadge) countBadge.textContent = `${lista.length} de ${usersCache.length}`;
+    if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center p-8 text-slate-500 italic">Nenhum usuário encontrado.</td></tr>';
+        return;
     }
+    tbody.innerHTML = lista.map(u => {
+        const role = u.role || 'jogador';
+        const s = situacao(u);
+        return `
+            <tr class="hover:bg-slate-900/40 transition-colors">
+                <td class="p-3">
+                    <div class="font-bold text-slate-200">${escapeHTML(u.email || 'Sem e-mail')}</div>
+                    <div class="text-[10px] text-slate-500">${escapeHTML(u.nome || '')}${u.emailLogin && u.emailLogin !== u.email ? ` · login: ${escapeHTML(u.emailLogin)}` : ''}${u.vinculadoEm ? ` · vinculada em ${fmtData(u.vinculadoEm)}` : ''}</div>
+                </td>
+                <td class="p-3 font-mono text-slate-500 text-[10px]">${escapeHTML(u.uid)}</td>
+                <td class="p-2 text-center"><span class="px-2 py-0.5 rounded border text-[9px] font-black uppercase tracking-widest ${s.cls}">${s.txt}</span></td>
+                <td class="p-2 text-center">
+                    <select onchange="window.userAdminTools.updateRole('${escapeHTML(u.uid)}', this.value)"
+                        class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs outline-none focus:border-purple-500 font-bold ${role === 'admin' ? 'text-purple-400' : (role === 'mestre' ? 'text-red-400' : 'text-sky-400')}">
+                        <option value="jogador" ${role === 'jogador' ? 'selected' : ''}>Jogador</option>
+                        <option value="mestre" ${role === 'mestre' ? 'selected' : ''}>Mestre</option>
+                        <option value="admin" ${role === 'admin' ? 'selected' : ''}>Admin</option>
+                    </select>
+                </td>
+            </tr>`;
+    }).join('');
+}
+
+function renderSelects() {
+    const selNova = document.getElementById('vinc-nova');
+    const selAntigo = document.getElementById('vinc-antigo');
+    if (!selNova || !selAntigo) return;
+    const novas = usersCache.filter(u => u.authId && !u.vinculadoEm);
+    const antigas = usersCache.filter(u => !u.authId);
+    selNova.innerHTML = novas.length
+        ? '<option value="">— escolha a conta Google —</option>' + novas.map(u => `<option value="${escapeHTML(u.authId)}">${escapeHTML(u.email || u.uid)}${u.nome ? ' · ' + escapeHTML(u.nome) : ''}</option>`).join('')
+        : '<option value="">Nenhuma conta nova sem vínculo</option>';
+    selAntigo.innerHTML = antigas.length
+        ? '<option value="">— escolha o usuário antigo —</option>' + antigas.map(u => `<option value="${escapeHTML(u.uid)}">${escapeHTML(u.email || u.uid)} (${escapeHTML(u.role || 'jogador')})</option>`).join('')
+        : '<option value="">Nenhum usuário antigo pendente</option>';
+    const btn = document.getElementById('btn-vincular');
+    if (btn) btn.disabled = !novas.length || !antigas.length;
+}
+
+function log(msg, cls = 'text-slate-400') {
+    const area = document.getElementById('vinc-log');
+    if (!area) return;
+    area.classList.remove('hidden');
+    area.innerHTML += `<div class="${cls}">${msg}</div>`;
+    area.scrollTop = area.scrollHeight;
 }
 
 window.userAdminTools = {
     updateRole: async function (uid, newRole) {
         try {
-            await updateDoc(doc(db, "rpg_users", uid), {
-                role: newRole,
-                atualizadoEm: serverTimestamp()
-            });
-            loadUsersList();
+            await updateDoc(doc(db, 'rpg_users', uid), { role: newRole, atualizadoEm: serverTimestamp() });
+            await loadUsersList();
         } catch (err) {
-            alert("Erro ao atualizar cargo: " + err.message);
+            alert('Erro ao atualizar cargo: ' + err.message);
         }
     },
 
-    executeBulkRegister: async function () {
-        const input = document.getElementById('bulk-users-input');
-        const btn = document.getElementById('btn-run-bulk');
-        const logArea = document.getElementById('bulk-log-area');
+    vincular: async function () {
+        const authId = document.getElementById('vinc-nova')?.value;
+        const uidAntigo = document.getElementById('vinc-antigo')?.value;
+        if (!authId || !uidAntigo) return alert('Escolha a conta nova e o usuário antigo.');
+        const nova = usersCache.find(u => u.authId === authId);
+        const antigo = usersCache.find(u => u.uid === uidAntigo);
+        if (!confirm(`Vincular a conta Google "${nova?.email || authId}" ao usuário antigo "${antigo?.email || uidAntigo}"?\n\nA conta nova passa a usar o UID antigo (fichas, cargo e histórico dele). O perfil provisório da conta nova é removido.`)) return;
 
-        if (!input || !input.value.trim()) return alert("Insira ao menos uma linha de dados.");
-
-        const lines = input.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-        if (lines.length === 0) return;
-
-        if (!confirm(`Deseja iniciar o processamento de ${lines.length} registros em lote?`)) return;
-
+        const btn = document.getElementById('btn-vincular');
         btn.disabled = true;
-        btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Cadastrando...`;
-        logArea.classList.remove('hidden');
-        logArea.innerHTML = `<div class="text-purple-400 font-bold mb-1">> OBTENDO INSTÂNCIA DE AUTENTICAÇÃO...</div>`;
-
-        let successCount = 0;
-        let failCount = 0;
-
+        log(`> Vinculando ${escapeHTML(nova?.email || authId)} → ${escapeHTML(uidAntigo)}...`, 'text-purple-400 font-bold');
         try {
-            const authInstance = getSecondaryAuth();
-
-            for (let i = 0; i < lines.length; i++) {
-                const parts = lines[i].split(',');
-                if (parts.length < 2) {
-                    logArea.innerHTML += `<div class="text-red-500">[LINHA ${i + 1}] Ignorada: Formato incorreto (Falta vírgula)</div>`;
-                    failCount++;
-                    continue;
-                }
-
-                const email = parts[0].trim();
-                const password = parts[1].trim();
-
-                if (password.length < 6) {
-                    logArea.innerHTML += `<div class="text-red-500">[FALHA] ${email}: Senha deve conter no mínimo 6 caracteres.</div>`;
-                    failCount++;
-                    continue;
-                }
-
-                try {
-                    let credential;
-                    try {
-                        // 1. Tenta criar a conta normalmente (para novos alunos)
-                        credential = await createUserWithEmailAndPassword(authInstance, email, password);
-                    } catch (err) {
-                        // 2. Se o aluno já existir no Firebase Auth (do seu outro site), o Firebase recusa a criação.
-                        // Então interceptamos o erro e fazemos apenas o LOGIN para resgatar o UID existente!
-                        if (err.code === 'auth/email-already-in-use') {
-                            credential = await signInWithEmailAndPassword(authInstance, email, password);
-                        } else {
-                            throw err; // Se for erro de senha fraca ou formato, repassa o erro para fora
-                        }
-                    }
-
-                    const userUid = credential.user.uid;
-
-                    // Salva o registro na coleção rpg_users usando o UID correto do aluno
-                    // Adicionado registroAtivo e merge: true para não sobrescrever caso o jogador já exista
-                    await setDoc(doc(db, "rpg_users", userUid), {
-                        email: email,
-                        role: "jogador",
-                        registroAtivo: true,
-                        atualizadoEm: serverTimestamp()
-                    }, { merge: true });
-
-                    // Desloga da instância secundária imediatamente
-                    await signOut(authInstance);
-
-                    logArea.innerHTML += `<div class="text-emerald-400">[SUCESSO] ${email} processado e vinculado na base!</div>`;
-                    successCount++;
-                } catch (error) {
-                    console.error(error);
-
-                    let msgErro = error.message;
-                    if (error.code === 'auth/invalid-credential') msgErro = 'Senha incorreta para aluno já existente.';
-                    if (error.code === 'auth/too-many-requests') msgErro = 'Bloqueio temporário (Too many requests).';
-
-                    logArea.innerHTML += `<div class="text-red-400">[ERRO] ${email}: ${msgErro}</div>`;
-                    failCount++;
-
-                    // Se a API bloqueou por excesso, interrompe o loop para proteger a conta
-                    if (error.code === 'auth/too-many-requests') {
-                        logArea.innerHTML += `<div class="text-amber-400 font-bold mt-2">> Processamento pausado por segurança. Aguarde alguns minutos e processe os que faltaram.</div>`;
-                        break;
-                    }
-                }
-
-                logArea.scrollTop = logArea.scrollHeight;
-
-                // Atraso artificial de 1.8 segundos entre cada usuário para evitar bloqueio do Firebase
-                await new Promise(resolve => setTimeout(resolve, 1800));
-            }
-
-            logArea.innerHTML += `<div class="text-amber-400 font-bold mt-2">> Fim do lote. Sucessos: ${successCount} | Falhas: ${failCount}</div>`;
-        } catch (globalAuthErr) {
-            logArea.innerHTML += `<div class="text-red-500 font-bold">[ERRO CRÍTICO DE AUTENTICAÇÃO]: ${globalAuthErr.message}</div>`;
+            const { data, error } = await supabase.rpc('vincular_conta_legada', { p_auth_id: authId, p_uid_antigo: uidAntigo });
+            if (error) throw error;
+            log(`[SUCESSO] ${escapeHTML(nova?.email || authId)} agora é o usuário ${escapeHTML(data?.uid || uidAntigo)}. Peça para o jogador sair e entrar de novo.`, 'text-emerald-400');
+        } catch (e) {
+            console.error('[Usuários] vincular:', e);
+            log(`[ERRO] ${escapeHTML(e.message || String(e))}`, 'text-red-400');
+        } finally {
+            btn.disabled = false;
+            await loadUsersList();
         }
-
-        logArea.scrollTop = logArea.scrollHeight;
-        input.value = '';
-        btn.disabled = false;
-        btn.innerHTML = `<i class="fas fa-user-plus"></i> Processar Cadastro`;
-
-        await loadUsersList();
     }
 };

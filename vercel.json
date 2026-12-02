@@ -1,0 +1,8 @@
+{
+  "buildCommand": "node tools/build_config.js",
+  "outputDirectory": ".",
+  "framework": null,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

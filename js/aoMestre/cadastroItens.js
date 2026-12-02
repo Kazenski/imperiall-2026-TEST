@@ -1,6 +1,6 @@
 import { db, storage } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, updateDoc, serverTimestamp, orderBy, query, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { collection, getDocs, doc, setDoc, updateDoc, serverTimestamp, orderBy, query, writeBatch, increment } from '../core/firebase.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from '../core/firebase.js';
 import { escapeHTML, compressImage } from '../core/utils.js';
 import { COINS, BONUS_LIST, POWER_RANGES } from '../core/state.js'; // IMPORTAÇÃO DIRETA DO CORE
 
@@ -328,7 +328,7 @@ function generateMiniGrid(items, type) {
     
     return items.map(item => {
         const isSel = gmState.selectedItem?.id === item.id;
-        const img = item.imagemUrl || "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/atualizacoes_sistema%2Fenvio.png?alt=media";
+        const img = item.imagemUrl || "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
         return `
             <div onclick="window.itemTools.editItem('${item.id}', '${type}')" class="aspect-square bg-slate-900 rounded border cursor-pointer relative overflow-hidden group transition-all transform hover:scale-110 ${isSel ? 'border-amber-500 scale-105 shadow-[0_0_10px_rgba(245,158,11,0.6)] z-10' : 'border-slate-700 hover:border-slate-400'}">
                 <img src="${img}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-cover opacity-80 group-hover:opacity-100">
@@ -427,7 +427,7 @@ function generateActionGrid(items) {
     
     return items.map(item => {
         const isSel = gmState.selectedItemsList.has(item.id);
-        const img = item.imagemUrl || "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/atualizacoes_sistema%2Fenvio.png?alt=media";
+        const img = item.imagemUrl || "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
         return `
             <div onclick="window.itemTools.toggleActionSelect('${item.id}')" class="aspect-square bg-slate-900 rounded border cursor-pointer relative overflow-hidden group transition-all transform hover:scale-110 ${isSel ? 'border-amber-500 scale-105 shadow-[0_0_10px_rgba(245,158,11,0.6)] z-10' : 'border-slate-700 hover:border-slate-400'}">
                 <img src="${img}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" class="w-full h-full object-cover opacity-80 group-hover:opacity-100">
@@ -502,7 +502,7 @@ function attachFormListeners(type) {
             
             if (fileInput && fileInput.files[0]) {
                 try {
-                    if (finalUrl && finalUrl.includes('firebasestorage')) {
+                    if (finalUrl && finalUrl.includes('/storage/v1/object/')) {
                         try { await deleteObject(ref(storage, finalUrl)); } catch(e){}
                     }
                     const file = fileInput.files[0];

@@ -1,6 +1,6 @@
 import { db, storage } from '../core/firebase.js';
-import { collection, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, orderBy, query, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { collection, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, orderBy, query, onSnapshot } from '../core/firebase.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from '../core/firebase.js';
 import { escapeHTML } from '../core/utils.js';
 
 const COLLECTION_NOTICIAS = 'rpg_noticias';
@@ -243,7 +243,7 @@ window.newsTools = {
         try {
             const n = newsState.list.find(x => x.id === id);
             // Lixeira Inteligente (Apaga do Storage se existir)
-            if (n && n.imagemURL && n.imagemURL.includes('firebasestorage')) {
+            if (n && n.imagemURL && n.imagemURL.includes('/storage/v1/object/')) {
                 try { await deleteObject(ref(storage, n.imagemURL)); } catch(e){}
             }
             await deleteDoc(doc(db, COLLECTION_NOTICIAS, id));
@@ -278,7 +278,7 @@ window.newsTools = {
         if (newsState.pendingImage) {
             try {
                 // Lixeira Inteligente: Remove imagem antiga para não entupir a Firebase
-                if (oldImg && oldImg.includes('firebasestorage')) {
+                if (oldImg && oldImg.includes('/storage/v1/object/')) {
                     try { await deleteObject(ref(storage, oldImg)); } catch(err){}
                 }
                 

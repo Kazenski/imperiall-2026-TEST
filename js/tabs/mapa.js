@@ -81,7 +81,7 @@ function inicializarLeaflet() {
     });
 
     const bounds = [[0, 0], [MAP_HEIGHT, MAP_WIDTH]];
-    mapOverlay = L.imageOverlay("https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/imagens_rpg%2FJna1SPdTpRYoo5jGrzZUem.jpg?alt=media", bounds).addTo(mapInstance);
+    mapOverlay = L.imageOverlay("https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/imagens_rpg/Jna1SPdTpRYoo5jGrzZUem.jpg", bounds).addTo(mapInstance);
     mapInstance.fitBounds(bounds);
 
     fogLayerGroup = L.layerGroup().addTo(mapInstance);

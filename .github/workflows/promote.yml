@@ -1,0 +1,76 @@
+# Promove o staging (branch dev) para produção (branch main).
+#
+# Como usar: GitHub → Actions → "Promover staging → produção" → Run workflow.
+# O push em main dispara o deploy de Production no Vercel (imperiallworld.com).
+#
+# Por padrão é um fast-forward: main passa a apontar para o mesmo commit de dev,
+# então produção fica EXATAMENTE igual ao que você testou no staging.
+# Se main tiver commits que não estão em dev (hotfix direto em produção), o
+# fast-forward falha de propósito; rode de novo com "merge = true" para criar
+# um merge commit, ou sincronize dev antes (tools/deploy/sync-staging.ps1).
+name: Promover staging → produção
+
+on:
+  workflow_dispatch:
+    inputs:
+      merge:
+        description: "Permitir merge commit se main tiver commits fora de dev (hotfix)"
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: promote-main
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: dev → main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Verificar se o CI do dev passou
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          sha=$(git rev-parse origin/dev)
+          echo "dev = $sha"
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch dev --commit "$sha" --limit 1 --json conclusion --jq '.[0].conclusion // "none"')
+          echo "CI (dev @ ${sha:0:7}) = $conclusion"
+          if [ "$conclusion" = "failure" ]; then
+            echo "::error::O CI do último commit de dev FALHOU. Corrija no staging antes de promover."
+            exit 1
+          fi
+
+      - name: Fast-forward (ou merge) de dev em main
+        run: |
+          set -e
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git merge --ff-only origin/dev; then
+            echo "Fast-forward OK."
+          elif [ "${{ inputs.merge }}" = "true" ]; then
+            git merge --no-ff origin/dev -m "release: promover staging (dev) para produção (main)"
+            echo "Merge commit criado."
+          else
+            echo "::error::main tem commits que não estão em dev. Sincronize dev (tools/deploy/sync-staging.ps1) ou rode com merge = true."
+            exit 1
+          fi
+          git push origin main
+
+      - name: Resumo
+        run: |
+          echo "### Produção atualizada" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- main agora em \`$(git rev-parse --short HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Vercel: acompanhe em https://vercel.com/kazenskideveloper-3417/imperiallworld" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Site: https://imperiallworld.com" >> "$GITHUB_STEP_SUMMARY"

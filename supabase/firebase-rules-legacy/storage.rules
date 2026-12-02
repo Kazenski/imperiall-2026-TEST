@@ -1,0 +1,225 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Função única para verificar autenticação
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Função para verificar se o usuário é Staff (Admin, Coordenação ou Professor) consultando o Firestore
+    function isStaff() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.Admin == true ||
+             firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.Professor == true ||
+             firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.Coordenacao == true;
+    }
+    
+
+    // --- REGRAS PARA MATERIAIS DIDÁTICOS ---
+    
+    // Imagem padrão (liberado para todos)
+    match /conteudosDidaticos/desk-2906792_1280.png {
+      allow read: if true;
+    }
+    
+    
+    // Permite leitura pública e escrita apenas para usuários autenticados
+    // Caminho definido no código HTML: materiais/...
+    match /materiais/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    // Conteúdos restritos a autenticados
+    match /conteudosDidaticos/conteudosDidaticosImagens/{materialId}/{imageId} { allow read, write: if isAuthenticated(); }
+    match /conteudosDidaticos/conteudosDidaticosPdfs/{materialId}/{pdfId} { allow read, write: if isAuthenticated(); }
+    match /conteudosDidaticos/conteudosDidaticosPpts/{materialId}/{pptId} { allow read, write: if isAuthenticated(); }
+    
+    // ------------------------------------------------------------------
+    // --- REGRAS DO SISTEMA DE PROVAS (Específicas & SENSÍVEIS) ---
+    // ------------------------------------------------------------------
+
+    // Mídias do Banco de Questões (Público para leitura, pois aparece na prova)
+    match /bancoQuestoes_midia/{criadorId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && request.auth.uid == criadorId; // Simplificado: Dono escreve
+    }
+
+    // PDFs das Provas Respondidas (PRIVADO)
+    // Nota: Como removemos o "read: if true" global lá do final, esta regra de proteção agora funciona de verdade.
+    match /provasRespondidas_pdfs/{alunoId}/{respostaId} {
+      allow read: if isAuthenticated() && (request.auth.uid == alunoId || request.auth.token.professor == true || request.auth.token.admin == true);
+      allow write: if false; // Apenas via Backend/Cloud Function
+    }
+
+    // ------------------------------------------------------------------
+    // --- REGRAS DO RPG E GERAIS ---
+    // ------------------------------------------------------------------
+    
+    
+    // Imagens de Reputação (Templates de Aliados e Prédios)
+    // Mestre envia, todos veem
+    match /imagens_reputacao/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == "kazenski.developer@gmail.com";
+    }    
+    
+    
+    // --- Regra Específica para Armas Espirituais (EGO) ---
+    // Caminho definido no código React: imagens_rpg/espiritos/...
+    match /imagens_rpg/espiritos/{allPaths=**} {
+      allow read: if true; // Qualquer jogador pode ver a imagem da arma
+      allow write: if request.auth != null && request.auth.token.email == "kazenski.developer@gmail.com"; // Só o Mestre envia
+    }
+    
+    // Regra específica para a pasta de atualizações
+    match /atualizacoes_sistema/{allPaths=**} {
+      // Qualquer um pode ver as imagens (para carregar no site)
+      allow read: if true;
+      // Apenas o seu email específico pode enviar/deletar imagens aqui
+      allow write: if request.auth.token.email == 'kazenski.developer@gmail.com';
+    }
+
+    // ------------------------------------------------------------------
+    // --- REGRAS DO BLOG TECH (IMAGENS) ---
+    // ------------------------------------------------------------------
+    match /blog_images/{imageId} {
+      allow read: if true; // Público para carregamento rápido das capas no estilo Tecnoblog
+      allow write: if isAuthenticated(); // Moderadores precisam de acesso para fazer upload da capa
+    }
+    
+    match /atualizacoes_imagens/{imageId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /podcasts_kazenski/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.email == 'kazenski.developer@gmail.com'; 
+    }
+    
+    match /podcasts/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    // Imagens de Perfil e Capa (Públicas para leitura)
+    match /profile_images/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /cover_images/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Músicas e Imagens Gerais
+    match /musicas/{path=**} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /imagens/{path=**} {
+      allow read: if true; // Leitura pública geral de imagens
+      allow write: if isAuthenticated();
+    }
+    
+    // Regra para a pasta de imagens de perfil/posts (que você já deve ter)
+    match /posts_images/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // 👇 NOVA REGRA PARA AS CAPAS DOS PROJETOS 👇
+    match /projetos_capas/{imageId} {
+      allow read: if true; // Permite que os visitantes vejam a imagem
+      allow write: if request.auth != null; // Permite que quem estiver logado faça o upload
+    }
+    
+    // Regra padrão de segurança para outras pastas
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // --- REGRAS ESPECÍFICAS PARA O COMPÊNDIO (RPG) ---
+    // Estas pastas precisam ser públicas para o código funcionar
+
+    // 1. Imagens do Mundo/Itens (Compêndio usa muito isso)
+    match /imagens_rpg/{allPaths=**} {
+      allow read: if true; 
+      allow write: if request.auth != null;
+    }
+
+    // 2. Arenas
+    match /imagensArenas/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    // 3. Notícias RPG
+    match /rpg_noticias_imagens/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    match /rpg_musicas/{path=**} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // 4. Imagens dos NPCs/Monstros (Compêndio Bestiário)
+    // [IMPORTANTE] Alterado de 'isAuthenticated' para 'true' para o site público carregar a foto do monstro
+    match /imagens_npcs/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    match /jornal/{path=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    // Mail (Privado)
+    match /mail/{docId} {
+      allow create: if isAuthenticated();
+      allow read, update, delete: if false; 
+    }
+    
+    // ------------------------------------------------------------------
+    // --- REGRAS DO SISTEMA DE AVALIAÇÕES DIGITAIS (ENTREGAS) ---
+    // ------------------------------------------------------------------
+    match /avaliacoes_entregas/{avaliacaoId}/{fileName} {
+      // Permite leitura se for Staff ou se o arquivo começar com o UID do próprio aluno
+      allow read: if isStaff() || (isAuthenticated() && fileName.startsWith(request.auth.uid));
+      // Aluno só escreve se o nome do arquivo começar com o seu UID (prevenindo que sobrescreva o arquivo de outro aluno)
+      allow write: if isAuthenticated() && fileName.startsWith(request.auth.uid);
+    }
+
+
+
+        match /avaliacoes_questoes/{arquivo} {
+      allow read: if true;   // alunos precisam ver as imagens
+      allow write: if request.auth != null
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
+
+    
+    // ------------------------------------------------------------------
+    // --- REGRAS DA LOJA DE AURA ---
+    // ------------------------------------------------------------------
+    
+    // Imagens dos Artefatos forjados
+    match /loja/itens/{imageId} {
+      // Leitura pública (ou para logados) para que a vitrine carregue as imagens rapidamente
+      allow read: if true;
+      // Apenas a equipe (Admin, Coordenação ou Professor) pode fazer upload das imagens da loja
+      // Utilizando a função isStaff() que já existe nas suas regras do Storage
+      allow write: if isAuthenticated() && isStaff();
+    }
+
+    match /{allPaths=**} {
+      allow read: if false; 
+      allow write: if false; 
+    }
+  }
+}

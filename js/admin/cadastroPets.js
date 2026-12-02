@@ -1,5 +1,5 @@
 import { db } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, deleteDoc, updateDoc, getDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { collection, getDocs, doc, setDoc, deleteDoc, updateDoc, getDoc, query, orderBy } from '../core/firebase.js';
 import { escapeHTML } from '../core/utils.js';
 
 let petState = {

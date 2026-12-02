@@ -1,5 +1,5 @@
 import { db } from '../core/firebase.js';
-import { collection, getDocs, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { collection, getDocs, doc, getDoc, setDoc, serverTimestamp } from '../core/firebase.js';
 
 const ATTR_MAP = {
     atk: 'Ataque', def: 'Defesa', eva: 'Evasão', hp: 'HP Max', mp: 'MP Max',

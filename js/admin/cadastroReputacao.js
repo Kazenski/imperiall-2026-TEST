@@ -1,6 +1,6 @@
 import { db, storage } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, orderBy, query } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, orderBy, query } from '../core/firebase.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from '../core/firebase.js';
 import { escapeHTML, compressImage } from '../core/utils.js';
 
 let repState = {
@@ -579,7 +579,7 @@ async function processSave(collectionName, payload, folderName) {
 
     if (repState.pendingImage) {
         try {
-            if (oldImg && oldImg.includes('firebasestorage')) {
+            if (oldImg && oldImg.includes('/storage/v1/object/')) {
                 try { await deleteObject(ref(storage, oldImg)); } catch(e){}
             }
             // Comprime a imagem mantendo uma boa qualidade mas leve

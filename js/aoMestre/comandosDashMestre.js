@@ -1,5 +1,5 @@
 import { db } from '../core/firebase.js';
-import { collection, getDocs, doc, onSnapshot, updateDoc, deleteDoc, increment, deleteField, query, orderBy, writeBatch } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { collection, getDocs, doc, onSnapshot, updateDoc, deleteDoc, increment, deleteField, query, orderBy, writeBatch } from '../core/firebase.js';
 import { escapeHTML } from '../core/utils.js';
 import { COINS } from '../core/state.js'; // Moedas puxadas diretamente do seu state!
 
@@ -439,7 +439,7 @@ function renderGMItems() {
 
     filtered.forEach(item => {
         const isSelected = gmState.selectedItemId === item.id;
-        const imgUrl = item.imagemUrl || "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/atualizacoes_sistema%2Fenvio.png?alt=media";
+        const imgUrl = item.imagemUrl || "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
         
         const div = document.createElement('div');
         div.className = `flex items-center gap-4 bg-slate-900 border p-2 rounded-xl cursor-pointer transition-all ${isSelected ? 'border-emerald-500 bg-slate-800 shadow-[0_0_10px_rgba(16,185,129,0.5)] scale-[1.02]' : 'border-slate-700 hover:border-emerald-400 hover:bg-slate-800'}`;

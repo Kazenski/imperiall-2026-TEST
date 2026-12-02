@@ -11,7 +11,7 @@ import {
 import { globalState, ADMIN_EMAIL } from '../core/state.js';
 
 // ─── CONSTANTES ───────────────────────────────────────────────────────────────
-const WORLD_MAP_URL = "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/imagens_rpg%2FJna1SPdTpRYoo5jGrzZUem.jpg?alt=media";
+const WORLD_MAP_URL = "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/imagens_rpg/Jna1SPdTpRYoo5jGrzZUem.jpg";
 const MAP_W = 2048;
 const MAP_H = 1536;
 const HEX_RADIUS = 10;

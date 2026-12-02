@@ -775,7 +775,7 @@ async function salvarFicha(id, container) {
 
                     if (fichaOriginal.imageUrls && fichaOriginal.imageUrls[key]) {
                         const oldUrl = fichaOriginal.imageUrls[key];
-                        if (oldUrl.includes('firebasestorage')) {
+                        if (oldUrl.includes('/storage/v1/object/')) {
                             try { await deleteObject(ref(storage, oldUrl)); } catch (err) { /* Ignora se já foi deletada */ }
                         }
                     }

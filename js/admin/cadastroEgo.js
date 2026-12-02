@@ -1,6 +1,6 @@
 import { db, storage } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, deleteDoc, updateDoc, getDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
+import { collection, getDocs, doc, setDoc, deleteDoc, updateDoc, getDoc, query, orderBy } from '../core/firebase.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from '../core/firebase.js';
 import { escapeHTML, compressImage } from '../core/utils.js';
 
 let egoState = {
@@ -551,7 +551,7 @@ window.egoTools = {
         let finalUrl = oldImg;
         if(egoState.pendingImage) {
             try {
-                if(oldImg && oldImg.includes('firebasestorage')) {
+                if(oldImg && oldImg.includes('/storage/v1/object/')) {
                     try { await deleteObject(ref(storage, oldImg)); } catch(err){}
                 }
                 const blob = await compressImage(egoState.pendingImage, 400, 400, 0.7);

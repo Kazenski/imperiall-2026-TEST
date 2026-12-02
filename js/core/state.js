@@ -1,5 +1,5 @@
 export const ADMIN_EMAIL = 'kazenski.developer@gmail.com';
-export const PLACEHOLDER_IMAGE_URL = "https://firebasestorage.googleapis.com/v0/b/kazenski-a1bb2.firebasestorage.app/o/atualizacoes_sistema%2Fenvio.png?alt=media&token=f9512409-7ab9-459f-b3b4-9091f4d59f68";
+export const PLACEHOLDER_IMAGE_URL = "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
 
 // Constantes da Constelação
 export const CURRENCY_ID = 'zWRejvWyS04xgdMoNZA5'; // Orbe da Ascensão

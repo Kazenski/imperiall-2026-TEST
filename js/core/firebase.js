@@ -1,31 +1,53 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp, documentId, increment, runTransaction, writeBatch, orderBy, limit, deleteField, onSnapshot, addDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import { getDatabase, ref as rtdbRef, push, set, onValue, off, query as rtdbQuery, limitToLast, serverTimestamp as rtdbServerTimestamp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+// Ponto único de acesso a dados. O nome ficou por compatibilidade: por baixo é
+// SUPABASE (Postgres + Auth + Storage + Realtime) via js/core/*-compat.js, que
+// emulam a API do Firebase que o restante do código importa. Não reintroduza o SDK
+// do Firebase aqui — toda a camada está documentada no AGENTS.md (§4).
+import { supabase } from './supabase.js';
+import * as authCompat from './auth-compat.js';
+import {
+    collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc,
+    query, where, serverTimestamp, documentId, increment, runTransaction,
+    writeBatch, orderBy, limit, deleteField, onSnapshot, addDoc,
+    arrayUnion, arrayRemove, Timestamp
+} from './firestore-compat.js';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from './storage-compat.js';
+import {
+    ref as rtdbRef, push, set, onValue, off, query as rtdbQuery,
+    limitToLast, serverTimestamp as rtdbServerTimestamp
+} from './rtdb-compat.js';
 
-const firebaseConfig = {
-    apiKey: "AIzaSyDLvrHJrPvmqR5PTbn4B9FZO2nIt0iTTU0",
-    authDomain: "kazenski-a1bb2.firebaseapp.com",
-    projectId: "kazenski-a1bb2",
-    storageBucket: "kazenski-a1bb2.firebasestorage.app"
-};
+// `auth` aceita tanto o estilo modular (onAuthStateChanged(auth, cb)) quanto
+// auth.onAuthStateChanged(cb) / auth.currentUser.
+const auth = new Proxy(supabase.auth, {
+    get(target, prop) {
+        if (Object.prototype.hasOwnProperty.call(authCompat, prop)) {
+            const v = authCompat[prop];
+            if (typeof v === 'function') return v.bind(null, target);
+        }
+        return target[prop];
+    }
+});
 
-const app = initializeApp(firebaseConfig);
+const {
+    signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut,
+    signInWithPopup, GoogleAuthProvider, signInWithGoogle
+} = authCompat;
 
-// Exporta as instâncias principais
-export const db = getFirestore(app);
-export const storage = getStorage(app);
-export const auth = getAuth(app);
-export const rtdb = getDatabase(app);
+export { supabase };
+export const app = supabase;
+export const db = supabase;
+export { auth };
+export const storage = supabase.storage;
+export const rtdb = supabase;
 
-// Exporta as funções do Firebase para que os outros arquivos possam usá-las
 export {
     collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc,
     query, where, serverTimestamp, documentId, increment, runTransaction,
     writeBatch, orderBy, limit, deleteField, onSnapshot, addDoc,
-    arrayUnion, arrayRemove, ref, uploadBytes, getDownloadURL, deleteObject,
-    signInWithEmailAndPassword, onAuthStateChanged, signOut
+    arrayUnion, arrayRemove, Timestamp,
+    ref, uploadBytes, getDownloadURL, deleteObject,
+    signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut,
+    signInWithPopup, GoogleAuthProvider, signInWithGoogle
 };
 
 export { rtdbRef, push, set, onValue, off, rtdbQuery, limitToLast, rtdbServerTimestamp };

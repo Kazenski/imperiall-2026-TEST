@@ -283,7 +283,7 @@ function abrirModalFormRegra(id, dados) {
                 if (file) {
                     const compFile = await compressImage(file);
                     if (compFile) {
-                        if (urls[`img${i}`] && urls[`img${i}`].includes('firebasestorage')) {
+                        if (urls[`img${i}`] && urls[`img${i}`].includes('/storage/v1/object/')) {
                             try { await deleteObject(ref(storage, urls[`img${i}`])); } catch (e) { }
                         }
                         const refImg = ref(storage, `manual_geral/${docId}/img_${i}_${Date.now()}.jpg`);
@@ -331,7 +331,7 @@ async function deletarRegraDoManual(id) {
             const data = docTarget.data();
             if (data.imageUrls) {
                 for (const url of Object.values(data.imageUrls)) {
-                    if (url && url.includes('firebasestorage')) {
+                    if (url && url.includes('/storage/v1/object/')) {
                         try { await deleteObject(ref(storage, url)); } catch (e) { }
                     }
                 }

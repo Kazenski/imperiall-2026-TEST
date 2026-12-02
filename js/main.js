@@ -1,6 +1,6 @@
 // ARQUIVO: js/main.js
 
-import { auth, db, storage, signInWithEmailAndPassword, signOut, onAuthStateChanged, collection, getDocs, doc, getDoc, onSnapshot, query, where, orderBy, writeBatch, runTransaction, deleteField, increment, updateDoc, addDoc, serverTimestamp, setDoc } from './core/firebase.js';
+import { auth, db, storage, supabase, signInWithGoogle, signOut, onAuthStateChanged, collection, getDocs, doc, getDoc, onSnapshot, query, where, orderBy, writeBatch, runTransaction, deleteField, increment, updateDoc, addDoc, serverTimestamp, setDoc } from './core/firebase.js';
 import { globalState, ADMIN_EMAIL, PLACEHOLDER_IMAGE_URL, COINS } from './core/state.js';
 import { createBonusObject, calculateMainStats, getFomeDebuffMultiplier } from './core/calculos.js';
 import { renderPainelFichas, renderFichaEditor } from './tabs/painelFichas.js';
@@ -476,28 +476,54 @@ window.showTab = function (tabId) {
     }
 };
 
-// --- AUTENTICAÇÃO E LOGIN ---
-dom.btn_login?.addEventListener('click', () => {
-    signInWithEmailAndPassword(auth, dom.auth_email.value, dom.auth_password.value)
-        .catch(err => alert("Erro no login: " + err.message));
-});
-
-dom.btn_register?.addEventListener('click', async () => {
-    if (!dom.auth_email.value || !dom.auth_password.value) return alert("Preencha email e senha para cadastrar.");
+// --- AUTENTICAÇÃO E LOGIN (Google via Supabase) ---
+// Não há mais cadastro por e-mail/senha: a conta nasce no 1º login com Google e o
+// perfil rpg_users/{uid} é criado em garantirPerfil(). O admin vincula contas
+// antigas em Painel Admin → Controle de Usuários.
+document.getElementById('btn-login-google')?.addEventListener('click', async () => {
+    const btn = document.getElementById('btn-login-google');
     try {
-        const userCredential = await createUserWithEmailAndPassword(auth, dom.auth_email.value, dom.auth_password.value);
-        await setDoc(doc(db, 'rpg_users', userCredential.user.uid), {
-            email: userCredential.user.email,
-            role: 'jogador',
-            criadoEm: serverTimestamp()
-        });
-        alert("Jogador cadastrado com sucesso!");
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Abrindo o Google...'; }
+        await signInWithGoogle(auth);
     } catch (err) {
-        alert("Erro no cadastro: " + err.message);
+        alert("Erro no login: " + err.message);
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fab fa-google mr-2"></i> Entrar com Google'; }
     }
 });
 
 dom.btn_logout?.addEventListener('click', () => signOut(auth));
+
+// Perfil em rpg_users. Se não existe: pode ser (a) 1º login de verdade ou (b) conta
+// que o admin acabou de vincular a um UID antigo — nesse caso o JWT ainda não traz o
+// firebase_uid; um refresh da sessão troca o uid e o onAuthStateChanged roda de novo.
+let tentouRefreshSessao = false;
+async function garantirPerfil(user) {
+    const userRef = doc(db, 'rpg_users', user.uid);
+    const snap = await getDoc(userRef);
+    if (snap.exists()) return snap.data();
+
+    if (!user.firebase_uid && !tentouRefreshSessao) {
+        tentouRefreshSessao = true;
+        try {
+            const { data } = await supabase.auth.refreshSession();
+            const novoUid = data?.user?.app_metadata?.firebase_uid;
+            if (novoUid && novoUid !== user.uid) return null; // onAuthStateChanged vai reemitir com o uid antigo
+        } catch (e) { console.warn('[Auth] refresh da sessão:', e); }
+    }
+
+    const perfil = {
+        email: (user.email || '').toLowerCase(),
+        nome: user.displayName || (user.email || '').split('@')[0],
+        fotoUrl: user.photoURL || null,
+        role: 'jogador',
+        registroAtivo: true,
+        authId: user.supabaseId || user.uid,
+        provedor: 'google',
+        criadoEm: serverTimestamp()
+    };
+    await setDoc(userRef, perfil);
+    return perfil;
+}
 
 // --- ARQUITETURA DE MENUS DO MESTRE ---
 const MASTER_ARCHITECTURE = {
@@ -725,21 +751,20 @@ document.addEventListener('DOMContentLoaded', () => {
 onAuthStateChanged(auth, async (user) => {
     if (user) {
         globalState.currentUser = user;
-        globalState.isAdmin = user.email === ADMIN_EMAIL;
+        globalState.isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL;
 
-        // --- 1. CONTROLE DE ACESSO DO MESTRE VIA ROLE DO FIREBASE ---
-        const userRef = doc(db, 'rpg_users', user.uid);
+        // --- 1. PERFIL E CARGO (rpg_users) ---
         let role = 'jogador'; // Padrão de segurança
 
         try {
-            const userSnap = await getDoc(userRef);
-            if (userSnap.exists()) {
-                role = userSnap.data().role || 'jogador';
-            }
+            const perfil = await garantirPerfil(user);
+            if (perfil === null) return; // sessão trocou de uid (vínculo com conta antiga); o callback reexecuta
+            role = perfil.role || 'jogador';
 
-            // Força o role para admin se o email bater com o ADMIN_EMAIL configurado no state.js
-            if (globalState.isAdmin) {
+            // O e-mail do ADMIN_EMAIL (state.js) é sempre admin; cargo 'admin' no perfil também vale.
+            if (globalState.isAdmin || role === 'admin') {
                 role = 'admin';
+                globalState.isAdmin = true;
             }
 
             globalState.userRole = role; // Guarda no estado global

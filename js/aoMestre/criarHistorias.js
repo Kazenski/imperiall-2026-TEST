@@ -1,5 +1,5 @@
 import { db } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { collection, getDocs, doc, setDoc, serverTimestamp, query, where } from '../core/firebase.js';
 import { globalState } from '../core/state.js';
 import { escapeHTML } from '../core/utils.js';
 

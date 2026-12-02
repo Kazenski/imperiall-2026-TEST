@@ -1409,7 +1409,7 @@ window.arena = {
             }
 
             const currentMapUrl = window.arena.data.mapaUrl;
-            if (currentMapUrl && currentMapUrl.includes('firebasestorage')) {
+            if (currentMapUrl && currentMapUrl.includes('/storage/v1/object/')) {
                 try {
                     await deleteObject(ref(storage, currentMapUrl));
                 } catch(err) {}

@@ -8,6 +8,35 @@
 
     <link rel="icon" type="image/png" href="./imagens/favicon/faviconKazenski.png">
 
+    <!-- URL/anon key do Supabase e ambiente (gerado no build do Vercel por tools/build_config.js) -->
+    <script src="/js/core/config.js"></script>
+    <!-- Produção só existe em imperiallworld.com: URLs *.vercel.app e www. redirecionam para o
+         domínio (a sessão do Supabase é por origem; dois hosts = duas sessões). -->
+    <script>
+        (function () {
+            var h = location.hostname;
+            if (window.__APP_ENV__ === 'production' && (/\.vercel\.app$/i.test(h) || /^www\.imperiallworld\.com$/i.test(h))) {
+                location.replace('https://imperiallworld.com' + location.pathname + location.search + location.hash);
+            }
+        })();
+    </script>
+    <!-- Selo de ambiente: só aparece fora de produção (Preview/staging do Vercel) -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var env = window.__APP_ENV__;
+            if (!env || env === 'production' || env === 'local') return;
+            var b = window.__APP_BUILD__ || {};
+            var el = document.createElement('a');
+            el.id = 'kz-env-badge';
+            el.href = 'https://github.com/Kazenski/imperiall-2026-TEST/commits/' + (b.branch || 'dev');
+            el.target = '_blank';
+            el.rel = 'noopener';
+            el.title = 'Ambiente de testes (Preview). Build ' + (b.at || '');
+            el.textContent = 'STAGING' + (b.branch ? ' · ' + b.branch : '') + (b.sha ? ' @ ' + b.sha : '');
+            document.body.appendChild(el);
+        });
+    </script>
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,25 +56,16 @@
 <body class="bg-[#020617] text-slate-200 font-sans h-[100dvh] w-screen flex flex-col overflow-hidden">
 
     <div id="auth-view" class="fixed inset-0 z-[9999] bg-[#020617] flex items-center justify-center">
-        <div class="max-w-md w-full bg-slate-900 p-8 rounded-xl border border-amber-500/30 shadow-2xl">
-            <h2 class="text-3xl font-bold text-center text-amber-400 mb-6 font-cinzel">Acesso ao Sistema</h2>
-            <div class="space-y-4">
-                <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase tracking-widest mb-1 block">Email</label>
-                    <input type="email" id="auth-email"
-                        class="w-full bg-[#020617] border border-slate-700 rounded px-4 py-3 outline-none focus:border-amber-500 text-white">
-                </div>
-                <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase tracking-widest mb-1 block">Senha</label>
-                    <input type="password" id="auth-password"
-                        class="w-full bg-[#020617] border border-slate-700 rounded px-4 py-3 outline-none focus:border-amber-500 text-white">
-                </div>
-                <button id="btn-login"
-                    class="w-full bg-amber-600 hover:bg-amber-500 text-black font-bold uppercase tracking-widest py-3 rounded transition-colors mt-4">Entrar</button>
-                <button id="btn-register"
-                    class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold uppercase tracking-widest py-3 rounded transition-colors mt-2">Cadastrar
-                    Novo Jogador</button>
-            </div>
+        <div class="max-w-md w-full bg-slate-900 p-8 rounded-xl border border-amber-500/30 shadow-2xl text-center">
+            <h2 class="text-3xl font-bold text-amber-400 mb-2 font-cinzel">Imperiall World</h2>
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-bold mb-8">Acesso ao Sistema</p>
+            <button id="btn-login-google"
+                class="w-full bg-white hover:bg-slate-200 text-slate-900 font-bold uppercase tracking-widest py-3 rounded transition-colors flex items-center justify-center disabled:opacity-60">
+                <i class="fab fa-google mr-2"></i> Entrar com Google
+            </button>
+            <p class="text-[11px] text-slate-500 mt-6 leading-relaxed">Entre com a sua conta Google. No primeiro acesso sua
+                conta de jogador é criada automaticamente; se você já jogava antes, peça ao Mestre para vincular sua
+                conta antiga.</p>
         </div>
     </div>
 
