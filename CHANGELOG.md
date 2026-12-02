@@ -50,3 +50,8 @@ staging/produção, CI, promoção) e as práticas do repositório (AGENTS.md, m
 
 ### Verificado
 - `tools/check_all.ps1`: 80 módulos ESM válidos, nenhum SDK/URL do Firebase no front, HTML balanceado.
+- Banco: 113 tabelas, 4.930 linhas importadas (105 coleções + 6 subcoleções legadas), 452 políticas, 113 tabelas
+  na publicação realtime. Com a anon key sem login: `GET` devolve vazio e `POST` recebe 42501.
+- Storage: 1.189 arquivos (1,13 GB) no bucket `site`; 3.047 URLs reescritas nos documentos; 154 referências
+  já apontavam para arquivos inexistentes no Firebase (404) e ficaram como estavam.
+- Vercel: build `node tools/build_config.js` gera `config.js` com as variáveis do ambiente; preview sem proteção.
