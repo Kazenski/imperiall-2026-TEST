@@ -1827,27 +1827,46 @@ body.modo-jogador #content-container .grid-cols-6 { grid-template-columns: repea
 body.modo-jogador #content-container h1 { font-size: 1.4rem !important; }
 body.modo-jogador #content-container h2 { font-size: 1.15rem !important; }
 
-/* Barra inferior rolável */
+/* Barra inferior rolável — estilo "bolha flutuante": a aba ativa sobe num círculo âmbar
+   recortado da barra (anel da cor do fundo), as demais ficam ícone + rótulo discretos. */
 #mj-nav {
-    display: flex; gap: .25rem; align-items: stretch; flex-shrink: 0;
-    padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); 
-    background: #0a0f18; border-top: 1px solid #1e293b;
+    --mj-bar: #0b1220; --mj-fundo: #020617; --mj-ativo: #f59e0b;
+    display: flex; gap: .15rem; align-items: flex-end; flex-shrink: 0;
+    height: calc(82px + env(safe-area-inset-bottom));
+    padding: 26px .6rem calc(.35rem + env(safe-area-inset-bottom));
+    /* os 26px de cima ficam transparentes: é por onde a bolha "sai" da barra */
+    background: linear-gradient(to bottom, transparent 26px, var(--mj-bar) 26px);
     overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
-    scrollbar-width: none; z-index: 60;
+    scrollbar-width: none; z-index: 60; position: relative;
 }
 #mj-nav::-webkit-scrollbar { display: none; }
 .mj-nav__btn {
-    flex: 0 0 auto; min-width: 72px; max-width: 96px; scroll-snap-align: center;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
-    padding: .4rem .35rem; border-radius: .6rem; border: 1px solid transparent;
-    color: #94a3b8; background: transparent; font: 700 .55rem/1.1 'Inter', sans-serif;
-    text-transform: uppercase; letter-spacing: .06em; text-align: center;
+    flex: 0 0 auto; width: 74px; height: 56px; scroll-snap-align: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .15rem;
+    padding: 0 .2rem .1rem; border: 0; background: transparent; color: #94a3b8;
+    font: 700 .52rem/1.1 'Inter', sans-serif; text-transform: uppercase; letter-spacing: .05em; text-align: center;
+    -webkit-tap-highlight-color: transparent; position: relative;
 }
-.mj-nav__btn i { font-size: 1.1rem; }
-.mj-nav__btn span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.mj-nav__btn--ativo { color: #f59e0b; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.45); }
-.mj-nav__btn:active { background: #1e293b; }
-
+.mj-nav__btn i {
+    width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+    font-size: 1.05rem; color: #cbd5e1; background: transparent;
+    transition: transform .32s cubic-bezier(.34,1.56,.64,1), background-color .25s ease, color .25s ease, box-shadow .25s ease;
+}
+.mj-nav__btn span {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%;
+    transition: color .25s ease, transform .3s ease, opacity .25s ease;
+}
+.mj-nav__btn:active i { transform: scale(.92); }
+.mj-nav__btn--ativo i {
+    transform: translateY(-18px) scale(1.1);
+    background: var(--mj-ativo); color: #0f172a;
+    box-shadow: 0 0 0 6px var(--mj-fundo), 0 10px 22px rgba(245,158,11,.35), inset 0 -2px 0 rgba(0,0,0,.15);
+}
+.mj-nav__btn--ativo span { color: var(--mj-ativo); transform: translateY(-6px); }
+.mj-nav__btn--ativo::after { /* pontinho sob o rótulo */
+    content: ''; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px;
+    border-radius: 999px; background: var(--mj-ativo); box-shadow: 0 0 8px var(--mj-ativo);
+}
 body.modo-jogador #kz-env-badge { bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
 body.modo-jogador #arena-ctx-menu { display: none !important; }
 #mj-world { flex-shrink: 0; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom)); background: #0a0f18; border-top: 1px solid #1e293b; }
