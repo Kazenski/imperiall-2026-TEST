@@ -2,6 +2,36 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.1.0] — 2026-12-03
+### Escopo
+**Modo jogador (celular)**: uma visão só com a ficha do personagem logado, para jogar pelo telefone sem o site
+inteiro. É um shell sobre a mesma página (`body.modo-jogador`), sem duplicar lógica; o desktop não muda. **MINOR**.
+
+### Adicionado
+- `js/mobile/modoJogador.js`: cabeçalho compacto (Imperiall · personagem · botões *site completo* e *sair*),
+  conteúdo da aba em tela cheia com rolagem, e **barra inferior rolável para o lado** com *Início* + todas as abas de
+  "Ao Jogador → Ficha de personagem" (Painel de Ficha, Minhas Habilidades, Mochila, Itens Equipados, Status Base,
+  Constelação, Oficina de Criação, Extração e Reciclagem, Diário de Coleção, Arma Espiritual, Meus Pets, Império,
+  Comércio Local, Mapa Mundi). A aba **Início** é a coluna lateral do site (personagem ativo, retrato, ATK/DEF/EVA,
+  HP/MP/fome, Hub com chat/dados/sussurros, rolagem de dados, sessão) + o **Horário mundial**, que no desktop fica na
+  barra superior.
+- Botão **"Modo jogador"** na barra superior (só aparece logado). Em telas até 820 px o modo abre sozinho na 1ª vez;
+  a escolha fica em `localStorage` (`kz-modo-jogador`), e o botão de monitor no cabeçalho volta ao site completo.
+  `?modo=jogador` / `?modo=site` na URL também forçam.
+- `style.css`: regras escopadas em `body.modo-jogador` (grades de 3–6 colunas viram 2–3, imagens/tabelas não
+  estouram a largura, títulos menores, barra inferior com área segura do iPhone).
+
+### Removido (só no celular)
+- **Arena de Combate** não entra na barra: o módulo é 100 % mouse (arrasto por `mousedown/mousemove`, alvo de área
+  por *hover*, menu de ações por botão direito, painéis em 3 colunas). Continua normal no desktop.
+
+### Arquivos tocados
+- js/mobile/modoJogador.js, js/main.js, index.html, style.css, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools/check_all.ps1` verde. Shell conferido num iframe de 390×844 (sem sessão): cabeçalho, Início com a coluna
+  lateral rolável, barra inferior com 15 abas rolando para o lado, zero erros de console.
+
 ## [v2.0.0] — 2026-12-02
 ### Escopo
 **Migração Firebase → Supabase + Vercel**, na mesma stack e organização do site `profkazenski.com`.

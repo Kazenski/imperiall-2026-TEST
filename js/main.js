@@ -4,6 +4,7 @@ import { auth, db, storage, supabase, signInWithGoogle, signOut, onAuthStateChan
 import { globalState, ADMIN_EMAIL, PLACEHOLDER_IMAGE_URL, COINS } from './core/state.js';
 import { createBonusObject, calculateMainStats, getFomeDebuffMultiplier } from './core/calculos.js';
 import { renderPainelFichas, renderFichaEditor } from './tabs/painelFichas.js';
+import { iniciarModoJogador, restaurarModoJogador } from './mobile/modoJogador.js';
 import { renderRolagemDados } from './tabs/rolagemDados.js';
 import { renderCalculadoraCombate } from './tabs/calcCombate.js';
 import { renderMinhasHabilidades } from './tabs/habilidades.js';
@@ -613,6 +614,9 @@ const FICHA_TABS = [
     { id: 'arena-combate', icon: 'fa-chess-board', label: 'Arena de Combate', render: () => window.showTab('arena-combate') }
 ];
 
+// Modo jogador (celular): só as abas da ficha, numa barra inferior. Ver js/mobile/modoJogador.js
+iniciarModoJogador(FICHA_TABS);
+
 window.openFichaPersonagemMenu = function (autoClick = true) {
     localStorage.setItem('ultimoMenuAcessado', 'Ficha'); // Salva o menu no cache
     populateSidebar(FICHA_TABS, true);
@@ -839,6 +843,9 @@ onAuthStateChanged(auth, async (user) => {
 
         // Abre exatamente a aba que o utilizador estava a ver antes de dar F5
         setTimeout(() => window.showTab(ultimaAba), 200);
+
+        // Celular / preferência salva: entra no modo jogador (shell só com a ficha)
+        setTimeout(() => restaurarModoJogador(), 260);
 
     } else {
         globalState.currentUser = null;

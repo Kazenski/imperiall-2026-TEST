@@ -1774,3 +1774,83 @@ h1, h2, h3, h4, h5, h6, .rpg-title { font-family: 'Cinzel', serif; }
     transition: opacity .2s ease;
 }
 #kz-env-badge:hover { opacity: 1; }
+
+/* =========================================================================
+   MODO JOGADOR (celular) — js/mobile/modoJogador.js
+   Só vale com body.modo-jogador: esconde nav/menus do site e mostra
+   cabeçalho compacto + conteúdo da aba + barra inferior rolável.
+   body.mj-inicio = aba "Início" (a coluna lateral vira a tela inteira).
+   ========================================================================= */
+body.modo-jogador #global-top-nav,
+body.modo-jogador #sub-menu-bar { display: none !important; }
+
+body.modo-jogador #app-view { height: 100dvh; }
+body.modo-jogador #app-view > .flex-1 { flex-direction: column; min-height: 0; }
+
+/* Cabeçalho compacto */
+#mj-header {
+    display: flex; align-items: center; gap: .5rem;
+    height: 48px; padding: 0 .75rem; flex-shrink: 0;
+    background: #0a0f18; border-bottom: 1px solid #1e293b; z-index: 60;
+}
+.mj-header__marca { font-family: 'Cinzel', serif; font-weight: 700; color: #f59e0b; letter-spacing: .08em; font-size: .9rem; white-space: nowrap; }
+.mj-header__marca i { margin-right: .25rem; }
+.mj-header__char { flex: 1; min-width: 0; text-align: center; font-size: .7rem; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mj-header__btn { width: 36px; height: 36px; border-radius: .5rem; border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-size: .9rem; flex-shrink: 0; }
+.mj-header__btn:active { background: #1e293b; }
+.mj-header__btn--sair { color: #f87171; border-color: rgba(127,29,29,.6); }
+
+/* Início: a coluna lateral vira a tela; nas outras abas ela some e o conteúdo ocupa tudo */
+body.modo-jogador #main-sidebar { display: none !important; }
+body.modo-jogador.mj-inicio #main-sidebar {
+    display: flex !important; width: 100% !important; max-width: none; flex: 1 1 auto; min-height: 0;
+    border-right: 0; overflow-y: auto !important; -webkit-overflow-scrolling: touch;
+}
+body.modo-jogador.mj-inicio #content-container { display: none !important; }
+body.modo-jogador #content-container { flex: 1 1 auto; min-height: 0; padding: .75rem !important; overflow-y: auto !important; overflow-x: hidden; }
+body.modo-jogador #sidebar-char-img { max-height: 42vh; object-position: top; }
+body.modo-jogador #main-sidebar > .flex-1 { min-height: 340px; }
+body.modo-jogador #hub-log-container { min-height: 180px; }
+
+/* Conteúdo das abas: não deixa nada estourar a largura do celular */
+body.modo-jogador #content-container img,
+body.modo-jogador #content-container svg,
+body.modo-jogador #content-container canvas,
+body.modo-jogador #content-container video { max-width: 100%; height: auto; }
+body.modo-jogador #content-container table { display: block; max-width: 100%; overflow-x: auto; }
+body.modo-jogador #content-container .tab-content { height: auto !important; min-height: 100%; }
+body.modo-jogador #content-container [class*="min-w-["] { min-width: 0 !important; }
+body.modo-jogador #content-container [class*="max-w-"] { max-width: 100% !important; }
+body.modo-jogador #content-container .grid[class*="grid-cols-4"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+body.modo-jogador #content-container .grid[class*="grid-cols-3"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+body.modo-jogador #content-container .grid[class*="grid-cols-5"],
+body.modo-jogador #content-container .grid[class*="grid-cols-6"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+body.modo-jogador #content-container h1 { font-size: 1.4rem !important; }
+body.modo-jogador #content-container h2 { font-size: 1.15rem !important; }
+
+/* Barra inferior rolável */
+#mj-nav {
+    display: flex; gap: .25rem; align-items: stretch; flex-shrink: 0;
+    padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); 
+    background: #0a0f18; border-top: 1px solid #1e293b;
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; z-index: 60;
+}
+#mj-nav::-webkit-scrollbar { display: none; }
+.mj-nav__btn {
+    flex: 0 0 auto; min-width: 72px; max-width: 96px; scroll-snap-align: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+    padding: .4rem .35rem; border-radius: .6rem; border: 1px solid transparent;
+    color: #94a3b8; background: transparent; font: 700 .55rem/1.1 'Inter', sans-serif;
+    text-transform: uppercase; letter-spacing: .06em; text-align: center;
+}
+.mj-nav__btn i { font-size: 1.1rem; }
+.mj-nav__btn span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mj-nav__btn--ativo { color: #f59e0b; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.45); }
+.mj-nav__btn:active { background: #1e293b; }
+
+body.modo-jogador #kz-env-badge { bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
+body.modo-jogador #arena-ctx-menu { display: none !important; }
+#mj-world { flex-shrink: 0; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom)); background: #0a0f18; border-top: 1px solid #1e293b; }
+.mj-world__titulo { font: 700 .6rem/1 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #64748b; margin-bottom: .4rem; }
+body.modo-jogador #header-world-widget { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
