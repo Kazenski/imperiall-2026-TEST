@@ -2,6 +2,33 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.1.1] — 2026-12-03
+### Escopo
+Ajustes de layout do **modo jogador** a partir do teste no celular, e névoa do Mapa Mundi muito mais leve. **PATCH**.
+
+### Corrigido
+- **Painel de Ficha**: Nome + Jogador numa linha, Raça + Classe na seguinte, botões Voltar/Salvar ocupando a largura;
+  **Atributos base** (ATK/DEF/EVA) sempre os 3 lado a lado — a regra genérica anterior casava `sm:grid-cols-3`
+  e forçava 2 colunas, deixando um atributo sozinho embaixo. Só grades sem prefixo de breakpoint são ajustadas agora.
+- **Habilidades, Mochila, Itens Equipados e Constelação**: as duas colunas do desktop (grade à esquerda, painel
+  de detalhes à direita) viram blocos empilhados; grade de itens/habilidades com 3 por linha, cartões grandes e
+  rolagem própria (56 % da tela); ao tocar num item/habilidade/slot a página rola até o painel de detalhes.
+  Constelação: desenho em destaque (62 % da altura) e informações embaixo.
+- **Mapa Mundi**: cabeçalho enxuto, mapa ocupando a altura disponível, legenda discreta no canto inferior,
+  controles de zoom maiores para o dedo.
+
+### Alterado
+- `js/tabs/mapa.js`: a névoa de guerra passou a ser **um único polígono com furos** nos hexágonos revelados, em vez
+  de um polígono por hexágono escondido (com `R = 10` eram ~12 mil camadas Leaflet redesenhadas a cada arraste).
+  Mesmo visual, no desktop também.
+
+### Arquivos tocados
+- style.css, js/mobile/modoJogador.js, js/tabs/mapa.js, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools/check_all.ps1` verde. Layout conferido pelo código das abas (templates em js/tabs/*); validação visual
+  final depende do teste no celular com sessão.
+
 ## [v2.1.0] — 2026-12-03
 ### Escopo
 **Modo jogador (celular)**: uma visão só com a ficha do personagem logado, para jogar pelo telefone sem o site

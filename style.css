@@ -1821,10 +1821,9 @@ body.modo-jogador #content-container table { display: block; max-width: 100%; ov
 body.modo-jogador #content-container .tab-content { height: auto !important; min-height: 100%; }
 body.modo-jogador #content-container [class*="min-w-["] { min-width: 0 !important; }
 body.modo-jogador #content-container [class*="max-w-"] { max-width: 100% !important; }
-body.modo-jogador #content-container .grid[class*="grid-cols-4"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-body.modo-jogador #content-container .grid[class*="grid-cols-3"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-body.modo-jogador #content-container .grid[class*="grid-cols-5"],
-body.modo-jogador #content-container .grid[class*="grid-cols-6"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+/* Só grades SEM prefixo de breakpoint (sm:/lg: já colapsam sozinhas no celular). 3 colunas ficam 3. */
+body.modo-jogador #content-container .grid-cols-5,
+body.modo-jogador #content-container .grid-cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 body.modo-jogador #content-container h1 { font-size: 1.4rem !important; }
 body.modo-jogador #content-container h2 { font-size: 1.15rem !important; }
 
@@ -1854,3 +1853,74 @@ body.modo-jogador #arena-ctx-menu { display: none !important; }
 #mj-world { flex-shrink: 0; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom)); background: #0a0f18; border-top: 1px solid #1e293b; }
 .mj-world__titulo { font: 700 .6rem/1 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #64748b; margin-bottom: .4rem; }
 body.modo-jogador #header-world-widget { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+
+/* ---- Modo jogador: ajustes por aba ---------------------------------------- */
+
+/* Painel de Ficha: Nome + Jogador | Raça + Classe | botões na largura toda */
+body.modo-jogador #painel-fichas-content .grid:has(#editor-nome) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: .5rem !important; }
+body.modo-jogador #painel-fichas-content .grid:has(#editor-nome) > div { grid-column: auto !important; }
+body.modo-jogador #painel-fichas-content div:has(> #btn-salvar-ficha) { width: 100% !important; justify-content: stretch !important; gap: .5rem !important; margin-top: .5rem !important; }
+body.modo-jogador #painel-fichas-content #btn-voltar-painel,
+body.modo-jogador #painel-fichas-content #btn-salvar-ficha { flex: 1 1 0; padding: .8rem .5rem !important; font-size: .8rem !important; }
+body.modo-jogador #painel-fichas-content #btn-salvar-ficha { flex-grow: 2; }
+/* Atributos base: ATK/DEF/EVA sempre lado a lado */
+body.modo-jogador #painel-fichas-content .grid:has(#btn-atk-menos) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .4rem !important; }
+body.modo-jogador #painel-fichas-content .grid:has(#btn-atk-menos) > div { padding: .4rem !important; }
+/* Galeria de aparências e abas de texto crescem com o conteúdo */
+body.modo-jogador #painel-fichas-content .h-40 { height: auto !important; min-height: 9rem; }
+body.modo-jogador #painel-fichas-content #editor-historia,
+body.modo-jogador #painel-fichas-content #editor-anotacoes { min-height: 40vh; }
+
+/* Abas de 2 colunas (grade à esquerda + painel de detalhes à direita): empilha */
+body.modo-jogador #mochila-layout-wrapper,
+body.modo-jogador #skill-layout-wrapper,
+body.modo-jogador #equip-layout-wrapper,
+body.modo-jogador #constelacao-layout-wrapper { flex-direction: column !important; height: auto !important; gap: 1rem !important; }
+body.modo-jogador #mochila-layout-wrapper > div,
+body.modo-jogador #skill-layout-wrapper > div,
+body.modo-jogador #equip-layout-wrapper > div,
+body.modo-jogador #constelacao-layout-wrapper > div { width: 100% !important; height: auto !important; padding-top: 0 !important; flex: none !important; min-height: 0 !important; }
+body.modo-jogador #mochila-layout-wrapper h2,
+body.modo-jogador #skill-layout-wrapper h2,
+body.modo-jogador #equip-layout-wrapper h2,
+body.modo-jogador #constelacao-layout-wrapper h2 { font-size: 1.25rem !important; }
+
+/* Mochila e Habilidades: grade com rolagem própria, cartões grandes e legíveis */
+body.modo-jogador #inventory-grid,
+body.modo-jogador #grid-learned,
+body.modo-jogador #grid-possible { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .6rem !important; }
+body.modo-jogador #mochila-layout-wrapper .overflow-y-auto:has(> #inventory-grid),
+body.modo-jogador #skill-layout-wrapper .overflow-y-auto:has(> #grid-learned) { max-height: 56vh; min-height: 220px; padding: .6rem !important; }
+body.modo-jogador #inventory-grid > *,
+body.modo-jogador #grid-learned > *,
+body.modo-jogador #grid-possible > * { min-height: 92px; }
+body.modo-jogador #right-panel-wrapper,
+body.modo-jogador #right-skill-panel { min-height: 240px; }
+body.modo-jogador #skill-log-list { max-height: 40vh; }
+body.modo-jogador #item-details-panel,
+body.modo-jogador #skill-details-panel { max-height: none !important; }
+
+/* Itens Equipados: boneco centralizado com os slots dos dois lados; lista de troca abaixo */
+body.modo-jogador #equip-layout-wrapper .max-w-4xl { gap: 1rem !important; padding: 0 !important; }
+body.modo-jogador #equip-layout-wrapper .flex-1.flex.items-center { min-height: 46vh; }
+body.modo-jogador #panel-item-list { max-height: 50vh; }
+body.modo-jogador #equip-selector-panel { height: auto !important; }
+
+/* Constelação: o desenho em destaque, informações embaixo */
+body.modo-jogador #canvas-wrapper { height: 62vh !important; min-height: 380px; touch-action: none; }
+body.modo-jogador #const-bonuses-list { max-height: 40vh; }
+
+/* Mapa Mundi: cabeçalho enxuto, mapa ocupando a tela, legenda discreta embaixo */
+body.modo-jogador #mapa-movimento-content { padding: .5rem !important; display: flex; flex-direction: column; }
+body.modo-jogador #mapa-movimento-content > .flex.justify-between { margin-bottom: .5rem !important; padding-bottom: .4rem !important; align-items: flex-start !important; }
+body.modo-jogador #mapa-movimento-content h2 { font-size: 1.1rem !important; }
+body.modo-jogador #mapa-movimento-content > .flex.justify-between p { display: none; }
+body.modo-jogador #map-session-info { font-size: .6rem !important; padding: .3rem .5rem !important; }
+body.modo-jogador #mapa-movimento-content .h-\[700px\] { height: auto !important; flex: 1 1 auto; min-height: 60vh; }
+body.modo-jogador #mapa-movimento-content .h-\[700px\] > .absolute.top-4 {
+    top: auto !important; right: auto !important; bottom: .4rem; left: .4rem;
+    display: flex; gap: .6rem; align-items: center; padding: .3rem .5rem !important; font-size: .55rem !important;
+}
+body.modo-jogador #mapa-movimento-content .h-\[700px\] > .absolute.top-4 h4 { display: none; }
+body.modo-jogador #mapa-movimento-content .h-\[700px\] > .absolute.top-4 > div { margin: 0 !important; }
+body.modo-jogador .leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; }

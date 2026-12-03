@@ -107,6 +107,25 @@ function montarShell() {
     // Nome do personagem no cabeçalho acompanha o seletor da aba Início
     document.getElementById('character-select')?.addEventListener('change', atualizarCabecalho);
     setInterval(atualizarCabecalho, 1500);
+
+    // No celular o painel de detalhes fica ABAIXO da grade: ao tocar num item,
+    // habilidade ou slot de equipamento, rola até ele.
+    const PAINEIS = [
+        ['#inventory-grid', '#right-panel-wrapper'],
+        ['#grid-learned, #grid-possible', '#right-skill-panel'],
+        ['#doll-grid-left, #doll-grid-right', '#equip-selector-panel'],
+    ];
+    document.getElementById('content-container')?.addEventListener('click', (e) => {
+        if (!ativo) return;
+        for (const [grade, painel] of PAINEIS) {
+            if (!e.target.closest(grade)) continue;
+            setTimeout(() => {
+                const el = document.querySelector(painel);
+                if (el && !el.classList.contains('hidden')) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 180);
+            return;
+        }
+    });
 }
 
 function atualizarCabecalho() {

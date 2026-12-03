@@ -142,41 +142,42 @@ function conectarFirebase() {
     });
 }
 
+// Névoa de guerra como UM único polígono com "furos" nos hexágonos revelados.
+// Antes era um polígono por hexágono escondido (~12 mil camadas com R=10), o que
+// travava o arraste no celular. Visual idêntico: tudo escuro, menos o revelado.
 function desenharNevoa(revealedIds) {
     if (!fogLayerGroup) return;
     fogLayerGroup.clearLayers();
 
-    const revealedSet = new Set(revealedIds);
     const cols = Math.ceil(MAP_WIDTH / W) + 1;
     const rows = Math.ceil(MAP_HEIGHT / VERT_DIST) + 1;
 
-    const fogStyle = {
-        color: '#000000', 
-        weight: 0.8,
-        fillColor: '#020617', // Cor do fundo do seu site
-        fillOpacity: 1.0,     // TOTALMENTE ESCURO
-        interactive: false
-    };
-
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            const hexId = `${r}-${c}`;
-            if (!revealedSet.has(hexId)) {
-                const xOffset = (r % 2 === 1) ? W / 2 : 0;
-                const cx = (c * W) + (W / 2) - xOffset;
-                const cy = (r * VERT_DIST) - (H / 2);
-
-                if (cx >= -W && cx <= MAP_WIDTH + W && cy >= -H && cy <= MAP_HEIGHT + H) {
-                    const latlngs = [];
-                    for (let i = 0; i < 6; i++) {
-                        const rad = Math.PI / 180 * (60 * i - 30);
-                        latlngs.push([cy + R * Math.sin(rad), cx + R * Math.cos(rad)]);
-                    }
-                    L.polygon(latlngs, fogStyle).addTo(fogLayerGroup);
-                }
-            }
+    const externo = [
+        [-H * 2, -W * 2], [-H * 2, MAP_WIDTH + W * 2],
+        [MAP_HEIGHT + H * 2, MAP_WIDTH + W * 2], [MAP_HEIGHT + H * 2, -W * 2]
+    ];
+    const furos = [];
+    for (const hexId of new Set(revealedIds || [])) {
+        const [r, c] = String(hexId).split('-').map(Number);
+        if (!Number.isFinite(r) || !Number.isFinite(c) || r < 0 || c < 0 || r >= rows || c >= cols) continue;
+        const xOffset = (r % 2 === 1) ? W / 2 : 0;
+        const cx = (c * W) + (W / 2) - xOffset;
+        const cy = (r * VERT_DIST) - (H / 2);
+        const latlngs = [];
+        for (let i = 0; i < 6; i++) {
+            const rad = Math.PI / 180 * (60 * i - 30);
+            latlngs.push([cy + R * Math.sin(rad), cx + R * Math.cos(rad)]);
         }
+        furos.push(latlngs);
     }
+
+    L.polygon([externo, ...furos], {
+        stroke: false,
+        fillColor: '#020617', // Cor do fundo do site
+        fillOpacity: 1.0,     // TOTALMENTE ESCURO
+        fillRule: 'evenodd',
+        interactive: false
+    }).addTo(fogLayerGroup);
 }
 
 async function handleSetPartyPosition(latlng, sessionId) {
