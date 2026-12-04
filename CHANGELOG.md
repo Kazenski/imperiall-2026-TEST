@@ -2,6 +2,18 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.1.2] — 2026-12-04
+### Escopo
+Modo jogador (celular): **Mochila** com cartões do dobro do tamanho, nome do item visível e ações por toque. Só CSS escopado em `body.modo-jogador`; o site de desktop não muda. **PATCH**.
+
+### Corrigido
+- Mochila no celular: grade passou de 3 para **2 cartões por linha** (imagem ~165 px), área de rolagem própria de até 72 % da tela, **nome do item** sob cada cartão (até 2 linhas), botões **Usar / Enviar / Jogar fora** sempre visíveis (no desktop eles só aparecem no hover, que não existe no toque), rank e quantidade maiores. Filtros de categoria quebram linha em vez de rolar para o lado.
+
+### Arquivos tocados
+- style.css, CHANGELOG.md, changelog.json
+
+### Verificado
+- Simulação em 390×844 com 8 itens de exemplo (mesmo markup de `js/tabs/mochila.js`): 2 por linha, nomes legíveis, ações e quantidade sem sobreposição, rolagem interna.
 ## [v2.1.1] — 2026-12-03
 ### Escopo
 Ajustes de layout do **modo jogador** a partir do teste no celular, e névoa do Mapa Mundi muito mais leve. **PATCH**.
