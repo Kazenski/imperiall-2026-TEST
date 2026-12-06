@@ -56,7 +56,9 @@ style.css                  estilos globais, variáveis :root, animações
 js/main.js                 cérebro: auth, caches, menus (MASTER_ARCHITECTURE/FICHA_TABS), relógio do mundo, chat
 js/core/                   firebase.js (fachada), supabase.js, *-compat.js, state.js, utils.js, calculos.js
 js/tabs/                   abas da ficha (painelFichas, mochila, habilidades, arena, mapa, comercio…)
-js/aoMestre/               cadastros do Mestre (itens, NPCs, monstros, sets, histórias, comandos)
+js/aoMestre/               cadastros do Mestre (itens, NPCs, monstros, sets, comandos); criarHistorias.js = Grimório
+                           (livro de campanhas) + grimorioFormato.js (importar/exportar Markdown Grimório)
+docs/grimorio-formato.md   manual público do formato de importação (servido em /docs/…; botão "Manual para IA")
 js/admin/                  Painel Admin (backoffice, lojas, constelações, pets, usuários, backups, mapa-arquiteto)
 js/manualRegras/, js/oMundo/, js/inicio/, js/atualizacoes/, js/aoJogador/
 supabase/schema.sql        tabelas (documentação viva)

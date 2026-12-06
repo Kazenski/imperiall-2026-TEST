@@ -66,6 +66,12 @@ import { rtdb, rtdbRef, push, set, onValue, off, rtdbQuery, limitToLast, rtdbSer
 const dom = {};
 document.querySelectorAll('[id]').forEach(el => dom[el.id.replace(/-/g, '_')] = el);
 
+// ?grimorio=importar sobrevive ao redirect do login Google (a URL volta sem query).
+{
+    const atalho = new URLSearchParams(window.location.search).get('grimorio');
+    if (atalho) sessionStorage.setItem('kz-grimorio', atalho);
+}
+
 window.gatherAllCharacterData = gatherAllCharacterData;
 window.preencherCacheTodosPersonagens = preencherCacheTodosPersonagens;
 window.carregarPersonagensNoSeletor = carregarPersonagensNoSeletor;
@@ -822,8 +828,15 @@ onAuthStateChanged(auth, async (user) => {
         if (typeof setupExtracaoListeners === 'function') setupExtracaoListeners();
 
         // RECUPERA MEMÓRIA DO CACHE OU DEFAULTS PARA O INÍCIO
-        const ultimoMenu = localStorage.getItem('ultimoMenuAcessado') || 'Início';
-        const ultimaAba = localStorage.getItem('ultimaAbaAcessada') || 'inicio-content';
+        let ultimoMenu = localStorage.getItem('ultimoMenuAcessado') || 'Início';
+        let ultimaAba = localStorage.getItem('ultimaAbaAcessada') || 'inicio-content';
+
+        // Atalho ?grimorio=importar — abre direto o Grimório (Ao Mestre → Criar Histórias)
+        // com o modal de importação; usado por quem importa campanhas por texto (ex.: IA).
+        if (new URLSearchParams(window.location.search).get('grimorio') || sessionStorage.getItem('kz-grimorio')) {
+            ultimoMenu = 'Ao Mestre';
+            ultimaAba = 'criar-historias-content';
+        }
 
         if (ultimoMenu === 'Ficha') {
             // Simula a seleção visual do "Ao Jogador" no topo, mas carrega o menu da Ficha

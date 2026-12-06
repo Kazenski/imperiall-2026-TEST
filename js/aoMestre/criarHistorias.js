@@ -2,6 +2,7 @@ import { db } from '../core/firebase.js';
 import { collection, getDocs, getDoc, doc, setDoc, deleteDoc, serverTimestamp, query, where } from '../core/firebase.js';
 import { globalState } from '../core/state.js';
 import { escapeHTML } from '../core/utils.js';
+import { parsearGrimorio, gerarMarkdown, gerarManual } from './grimorioFormato.js';
 
 // Grimório do Mestre — "Criar Histórias" em formato de livro.
 // Dados continuam em historias_mestre (1 documento por campanha):
@@ -223,6 +224,7 @@ export async function renderCriarHistoriasTab() {
                 </div>
                 <div class="gr-topo__acoes">
                     <span id="gr-status" class="gr-status"></span>
+                    <button type="button" data-acao="abrir-manual" class="gr-link" title="Manual do formato de importação, com a lista de nomes do seu mundo, para colar em uma IA"><i class="fas fa-robot"></i> Manual para IA</button>
                     <button type="button" data-acao="ver-estante" class="gr-tab gr-tab--ativa">Minhas campanhas</button>
                     <button type="button" data-acao="ver-comunidade" class="gr-tab">Comunidade</button>
                 </div>
@@ -248,6 +250,18 @@ export async function renderCriarHistoriasTab() {
         await carregarCampanhas();
     }
     renderTudo();
+
+    // Atalho ?grimorio=importar (abre o modal uma vez e limpa a URL)
+    const params = new URLSearchParams(window.location.search);
+    const atalho = params.get('grimorio') || sessionStorage.getItem('kz-grimorio');
+    sessionStorage.removeItem('kz-grimorio');
+    if (atalho === 'importar' && !historiasState.atalhoUsado) {
+        historiasState.atalhoUsado = true;
+        params.delete('grimorio');
+        const resto = params.toString();
+        history.replaceState(null, '', window.location.pathname + (resto ? '?' + resto : '') + window.location.hash);
+        window.criarHistorias.abrirImportacao();
+    }
 }
 
 function renderTudo() {
@@ -330,7 +344,10 @@ function renderEstante() {
     el.innerHTML = `
         <div class="gr-estante__topo">
             <span class="gr-rotulo">Estante <span class="gr-estante__qtd">${todas.length}</span></span>
-            <button type="button" class="gr-btn gr-btn--mini" data-acao="nova-campanha" title="Nova campanha"><i class="fas fa-plus"></i> Nova</button>
+            <span class="gr-estante__botoes">
+                <button type="button" class="gr-btn gr-btn--mini" data-acao="abrir-importacao" title="Importar campanha de um texto (Markdown Grimório ou JSON)"><i class="fas fa-file-import"></i> Importar</button>
+                <button type="button" class="gr-btn gr-btn--mini" data-acao="nova-campanha" title="Nova campanha"><i class="fas fa-plus"></i> Nova</button>
+            </span>
         </div>
         ${todas.length > 5 ? `<div class="gr-estante__busca"><input type="search" class="gr-input" data-campo="busca-estante" value="${escapeHTML(historiasState.buscaEstante || '')}" placeholder="Buscar campanha…" autocomplete="off"></div>` : ''}
         ${lista}
@@ -388,6 +405,7 @@ function renderSumario() {
             ${caps || `<div class="gr-vazio">Sem capítulos. Crie o primeiro.</div>`}
         </div>
         <div class="gr-sumario__rodape">
+            <button type="button" class="gr-link" data-acao="exportar-campanha" title="Gerar o texto desta campanha no formato Grimório (para salvar ou enviar a uma IA)"><i class="fas fa-file-export"></i> Exportar</button>
             <button type="button" class="gr-link gr-link--perigo" data-acao="excluir-campanha"><i class="fas fa-trash"></i> Excluir campanha</button>
         </div>
     `;
@@ -588,6 +606,12 @@ function tratarInput(e) {
         renderListaVinculo();
         return;
     }
+    if (campo === 'importar-texto') {
+        const btn = document.getElementById('gr-importar-confirmar');
+        if (btn) btn.disabled = true;
+        historiasState.importacao = null;
+        return;
+    }
     if (campo === 'busca-estante') {
         historiasState.buscaEstante = el.value;
         renderEstante();
@@ -614,6 +638,22 @@ function tratarChange(e) {
     const el = e.target;
     const campo = el.dataset?.campo;
     if (!campo) return;
+
+    if (campo === 'importar-arquivo') {
+        const arq = el.files && el.files[0];
+        if (!arq) return;
+        arq.text().then(txt => {
+            const ta = document.getElementById('gr-importar-texto');
+            if (ta) { ta.value = txt; window.criarHistorias.previaImportacao(); }
+        }).catch(err => console.error('[Histórias] Falha ao ler arquivo', err));
+        return;
+    }
+    if (campo === 'importar-modo' || campo === 'importar-texto') {
+        const btn = document.getElementById('gr-importar-confirmar');
+        if (btn) btn.disabled = true;
+        return;
+    }
+
     const camp = campAtiva();
     if (!camp) return;
 
@@ -746,6 +786,14 @@ async function tratarClique(e) {
             document.querySelectorAll('#gr-modal .gr-cor').forEach(c => c.classList.toggle('gr-cor--on', c === btn));
             return;
         }
+        case 'abrir-importacao': return api.abrirImportacao();
+        case 'importar-previa': return api.previaImportacao();
+        case 'importar-confirmar': return api.confirmarImportacao();
+        case 'importar-abrir': { fecharModal(); return api.selecionarCampanha(btn.dataset.id); }
+        case 'exportar-campanha': return api.exportarCampanha();
+        case 'abrir-manual': return api.abrirManual();
+        case 'copiar-texto': return copiarTexto(btn.dataset.alvo, btn);
+        case 'baixar-texto': return baixarTexto(btn.dataset.alvo, btn.dataset.nome);
         case 'comunidade-ler': return api.lerCampanhaComunidade(btn.dataset.id);
         case 'comunidade-copiar': return api.duplicarCampanhaComunidade(btn.dataset.id);
         case 'fechar-modal': return fecharModal();
@@ -769,6 +817,7 @@ function abrirModal(html, classe = '') {
         </div>`;
     wrap.addEventListener('click', tratarClique);
     wrap.addEventListener('input', tratarInput);
+    wrap.addEventListener('change', tratarChange);
     document.body.appendChild(wrap);
     document.addEventListener('keydown', fecharComEsc);
     return wrap;
@@ -867,6 +916,63 @@ function htmlFichaVinculo(tipo, obj, nomeFallback) {
                 ${blocos.join('') || '<p class="gr-leitura__vazio">Sem descrição cadastrada.</p>'}
             </div>
         </div>`;
+}
+
+// ---------------------------------------------------------------------------------
+// Importar / exportar (formato Grimório — ver grimorioFormato.js)
+// ---------------------------------------------------------------------------------
+async function indicesVinculos() {
+    const saida = {};
+    await Promise.all(Object.entries(VINCULOS).map(async ([tipo, def]) => {
+        try {
+            const fonte = await Promise.resolve(def.fonte());
+            saida[tipo] = (fonte || []).map(x => ({ id: x.id, nome: def.nome(x) || '' })).filter(x => x.id && x.nome);
+        } catch (e) {
+            console.warn('[Histórias] Sem índice para ' + tipo, e);
+            saida[tipo] = [];
+        }
+    }));
+    return saida;
+}
+
+function copiarTexto(idAlvo, btn) {
+    const el = document.getElementById(idAlvo);
+    if (!el) return;
+    const texto = el.value ?? el.textContent;
+    const ok = () => { if (btn) { const antes = btn.innerHTML; btn.innerHTML = '<i class="fas fa-check"></i> Copiado'; setTimeout(() => { btn.innerHTML = antes; }, 1500); } };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texto).then(ok).catch(() => { el.select?.(); document.execCommand('copy'); ok(); });
+    else { el.select?.(); document.execCommand('copy'); ok(); }
+}
+
+function baixarTexto(idAlvo, nomeArquivo) {
+    const el = document.getElementById(idAlvo);
+    if (!el) return;
+    const blob = new Blob([el.value ?? el.textContent], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nomeArquivo || 'grimorio.md';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+function nomeArquivoDe(nome) {
+    return (nome || 'campanha').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'campanha';
+}
+
+function htmlResultadoImportacao(res, modo) {
+    const linha = x => x.linha ? `<b>L${x.linha}</b> ` : '';
+    const erros = res.erros.map(x => `<li>${linha(x)}${escapeHTML(x.msg)}</li>`).join('');
+    const avisos = res.avisos.map(x => `<li>${linha(x)}${escapeHTML(x.msg)}</li>`).join('');
+    const r = res.resumo || {};
+    const ok = !res.erros.length && res.campanha;
+    const vincOk = (r.vinculosOk || []).length;
+    return `
+        ${ok ? `<p class="gr-importar__ok"><i class="fas fa-check-circle"></i> Pronto para importar: <b>${escapeHTML(res.campanha.nomeCampanha)}</b> — ${r.capitulos} capítulo(s), ${r.cenas} cena(s), ${r.ligacoes || 0} ligação(ões), ${vincOk} vínculo(s) encontrado(s)${(r.vinculosFalhos || []).length ? `, <b>${r.vinculosFalhos.length} não encontrado(s)</b>` : ''}. Modo: <b>${modo === 'nova' ? 'criar nova campanha' : 'substituir campanha existente'}</b>.</p>` : `<p class="gr-importar__erro"><i class="fas fa-times-circle"></i> Não dá para importar ainda: corrija os erros abaixo e pré-visualize de novo.</p>`}
+        ${erros ? `<div class="gr-importar__lista gr-importar__lista--erro"><span class="gr-rotulo">Erros (${res.erros.length})</span><ul>${erros}</ul></div>` : ''}
+        ${avisos ? `<div class="gr-importar__lista gr-importar__lista--aviso"><span class="gr-rotulo">Avisos (${res.avisos.length})</span><ul>${avisos}</ul></div>` : ''}
+        ${ok ? `<div class="gr-importar__previa">${res.campanha.capitulos.map((c, i) => `<div><b>${i + 1}. ${escapeHTML(c.titulo)}</b> <span>— ${c.notas.length} cena(s): ${c.notas.map(n => escapeHTML(n.titulo)).join(' · ')}</span></div>`).join('')}</div>` : ''}
+    `;
 }
 
 // ---------------------------------------------------------------------------------
@@ -1144,6 +1250,132 @@ window.criarHistorias = {
         sincronizarVinculosLegados(nota);
         agendarSalvar(camp, true);
         renderPagina();
+    },
+
+    // --- Importar / exportar / manual ---
+    abrirImportacao: function () {
+        const minhas = historiasState.campanhas.filter(c => c.idMestre === uidAtual() || ehAdmin());
+        historiasState.importacao = null;
+        abrirModal(`
+            <h3 class="gr-modal__titulo" id="gr-importar-titulo"><i class="fas fa-file-import"></i> Importar campanha</h3>
+            <p class="gr-modal__dica gr-modal__dica--topo">Cole abaixo um texto no <b>formato Grimório</b> (Markdown) ou o JSON de uma campanha. O botão <b>Manual para IA</b>, no topo da página, explica o formato e lista os nomes do seu mundo.</p>
+            <label class="gr-rotulo" for="gr-importar-texto">Texto da campanha</label>
+            <textarea id="gr-importar-texto" class="gr-input gr-input--modal gr-input--codigo" data-campo="importar-texto" rows="12" spellcheck="false" placeholder="# Campanha: Nome&#10;cor: azul&#10;sinopse: …&#10;&#10;## Capítulo: Título&#10;&#10;### Cena: Título&#10;npc: Nome do NPC&#10;&#10;Texto da cena…" aria-describedby="gr-importar-resultado"></textarea>
+            <div class="gr-importar__linha">
+                <label class="gr-btn gr-btn--mini" title="Ou escolha um arquivo .md / .txt / .json"><i class="fas fa-folder-open"></i> Arquivo… <input type="file" id="gr-importar-arquivo" data-campo="importar-arquivo" accept=".md,.txt,.json,text/markdown,text/plain,application/json" class="gr-oculto"></label>
+                <label class="gr-rotulo" for="gr-importar-modo">O que fazer</label>
+                <select id="gr-importar-modo" class="gr-select" data-campo="importar-modo">
+                    <option value="nova">Criar nova campanha</option>
+                    ${minhas.map(c => `<option value="${escapeHTML(c.id)}">Substituir: ${escapeHTML(c.nomeCampanha || 'Sem nome')}</option>`).join('')}
+                </select>
+            </div>
+            <div id="gr-importar-resultado" class="gr-importar__resultado" role="status" aria-live="polite"><span class="gr-rotulo">Resultado</span><p>Clique em <b>Pré-visualizar</b> para validar o texto antes de importar.</p></div>
+            <div class="gr-modal__acoes">
+                <button type="button" class="gr-btn" data-acao="fechar-modal">Cancelar</button>
+                <button type="button" id="gr-importar-previa" class="gr-btn" data-acao="importar-previa"><i class="fas fa-search"></i> Pré-visualizar</button>
+                <button type="button" id="gr-importar-confirmar" class="gr-btn gr-btn--primario" data-acao="importar-confirmar" disabled><i class="fas fa-file-import"></i> Importar campanha</button>
+            </div>
+        `, 'gr-modal__caixa--importar');
+        document.getElementById('gr-importar-texto')?.focus();
+    },
+
+    previaImportacao: async function () {
+        const ta = document.getElementById('gr-importar-texto');
+        const saida = document.getElementById('gr-importar-resultado');
+        const btnOk = document.getElementById('gr-importar-confirmar');
+        if (!ta || !saida) return;
+        const texto = ta.value;
+        if (!texto.trim()) {
+            saida.innerHTML = `<span class="gr-rotulo">Resultado</span><p class="gr-importar__erro"><i class="fas fa-times-circle"></i> O campo de texto está vazio.</p>`;
+            if (btnOk) btnOk.disabled = true;
+            return;
+        }
+        saida.innerHTML = `<span class="gr-rotulo">Resultado</span><p><i class="fas fa-spinner fa-spin"></i> Validando…</p>`;
+        const indices = await indicesVinculos();
+        const res = parsearGrimorio(texto, { indices, novoId });
+        const modo = document.getElementById('gr-importar-modo')?.value || 'nova';
+        historiasState.importacao = res.campanha ? { campanha: res.campanha, modo, resumo: res.resumo } : null;
+        saida.innerHTML = `<span class="gr-rotulo">Resultado</span>` + htmlResultadoImportacao(res, modo);
+        if (btnOk) btnOk.disabled = !res.campanha;
+    },
+
+    confirmarImportacao: async function () {
+        const imp = historiasState.importacao;
+        const saida = document.getElementById('gr-importar-resultado');
+        const btnOk = document.getElementById('gr-importar-confirmar');
+        if (!imp || !saida) return;
+        const modoAtual = document.getElementById('gr-importar-modo')?.value || 'nova';
+        if (modoAtual !== imp.modo) { imp.modo = modoAtual; }
+        const uid = uidAtual();
+        if (!uid) return alert('Usuário não identificado.');
+        if (btnOk) btnOk.disabled = true;
+        saida.innerHTML = `<span class="gr-rotulo">Resultado</span><p><i class="fas fa-spinner fa-spin"></i> Gravando…</p>`;
+
+        try {
+            let camp;
+            if (imp.modo === 'nova') {
+                camp = normalizarCampanha({ ...imp.campanha, idMestre: uid, dataCriacao: serverTimestamp() });
+                const ref = doc(collection(db, COLLECTION_HISTORIAS));
+                const { id, ...dados } = camp;
+                await setDoc(ref, dados);
+                camp.id = ref.id;
+                historiasState.campanhas.push(camp);
+            } else {
+                camp = historiasState.campanhas.find(c => c.id === imp.modo);
+                if (!camp) throw new Error('Campanha a substituir não encontrada.');
+                camp.nomeCampanha = imp.campanha.nomeCampanha;
+                camp.sinopse = imp.campanha.sinopse;
+                camp.cor = imp.campanha.cor;
+                camp.capitulos = imp.campanha.capitulos;
+                await agendarSalvar(camp, true);
+            }
+            historiasState.campanhas.sort(ordemEstante);
+            historiasState.importacao = null;
+            const r = imp.resumo || {};
+            saida.innerHTML = `<span class="gr-rotulo">Resultado</span>
+                <p class="gr-importar__ok" id="gr-importar-sucesso"><i class="fas fa-check-circle"></i> <b>Campanha importada com sucesso:</b> “${escapeHTML(camp.nomeCampanha)}” — ${r.capitulos} capítulo(s), ${r.cenas} cena(s)${(r.vinculosFalhos || []).length ? `; ${r.vinculosFalhos.length} vínculo(s) não encontrado(s) ficaram de fora` : ''}.</p>
+                <div class="gr-modal__acoes"><button type="button" class="gr-btn gr-btn--primario" data-acao="importar-abrir" data-id="${escapeHTML(camp.id)}"><i class="fas fa-book-open"></i> Abrir campanha</button></div>`;
+            renderEstante();
+            if (historiasState.idCampanhaAtiva === camp.id) { renderSumario(); renderPagina(); }
+        } catch (e) {
+            console.error('[Histórias] Erro ao importar', e);
+            saida.innerHTML = `<span class="gr-rotulo">Resultado</span><p class="gr-importar__erro"><i class="fas fa-times-circle"></i> Erro ao gravar a campanha: ${escapeHTML(e.message || String(e))}</p>`;
+            if (btnOk) btnOk.disabled = false;
+        }
+    },
+
+    exportarCampanha: function () {
+        const camp = campAtiva();
+        if (!camp) return;
+        const md = gerarMarkdown(camp, (tipo, id, nome) => nomeDoVinculo(tipo, id) || nome);
+        const arquivo = nomeArquivoDe(camp.nomeCampanha) + '.md';
+        abrirModal(`
+            <h3 class="gr-modal__titulo"><i class="fas fa-file-export"></i> Exportar <em>${escapeHTML(camp.nomeCampanha || '')}</em></h3>
+            <p class="gr-modal__dica gr-modal__dica--topo">Texto no formato Grimório. Copie para uma IA revisar/ampliar e depois use <b>Importar → Substituir</b> para trazer de volta.</p>
+            <textarea id="gr-exportar-texto" class="gr-input gr-input--modal gr-input--codigo" rows="16" readonly spellcheck="false">${escapeHTML(md)}</textarea>
+            <div class="gr-modal__acoes">
+                <button type="button" class="gr-btn" data-acao="baixar-texto" data-alvo="gr-exportar-texto" data-nome="${escapeHTML(arquivo)}"><i class="fas fa-download"></i> Baixar ${escapeHTML(arquivo)}</button>
+                <button type="button" class="gr-btn gr-btn--primario" data-acao="copiar-texto" data-alvo="gr-exportar-texto"><i class="fas fa-copy"></i> Copiar</button>
+            </div>
+        `, 'gr-modal__caixa--importar');
+    },
+
+    abrirManual: async function () {
+        const modal = abrirModal(`
+            <h3 class="gr-modal__titulo"><i class="fas fa-robot"></i> Manual para IA</h3>
+            <p class="gr-modal__dica gr-modal__dica--topo">Cole este texto na sua IA (como instrução fixa do projeto). Ele explica o formato, o passo a passo para importar no site e lista os nomes cadastrados no seu mundo — assim a IA escreve a campanha já com os vínculos certos. Versão sem a lista de nomes: <a href="/docs/grimorio-formato.md" target="_blank" rel="noopener">/docs/grimorio-formato.md</a>.</p>
+            <textarea id="gr-manual-texto" class="gr-input gr-input--modal gr-input--codigo" rows="16" readonly spellcheck="false">Montando o manual com os nomes do seu mundo…</textarea>
+            <div class="gr-modal__acoes">
+                <button type="button" class="gr-btn" data-acao="baixar-texto" data-alvo="gr-manual-texto" data-nome="manual-grimorio-imperiall.md"><i class="fas fa-download"></i> Baixar .md</button>
+                <button type="button" class="gr-btn gr-btn--primario" data-acao="copiar-texto" data-alvo="gr-manual-texto"><i class="fas fa-copy"></i> Copiar</button>
+            </div>
+        `, 'gr-modal__caixa--importar');
+        const indices = await indicesVinculos();
+        if (!document.body.contains(modal)) return;
+        const nomes = {};
+        Object.entries(indices).forEach(([tipo, lista]) => { nomes[tipo] = lista.map(x => x.nome); });
+        const ta = document.getElementById('gr-manual-texto');
+        if (ta) ta.value = gerarManual({ nomes, urlSite: window.location.origin });
     },
 
     verFichaVinculo: async function (tipo, id) {

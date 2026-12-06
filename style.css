@@ -1970,6 +1970,31 @@ h1, h2, h3, h4, h5, h6, .rpg-title { font-family: 'Cinzel', serif; }
 .gr-ficha--vazia { align-items: center; }
 .gr-ficha--vazia > i { font-size: 40px; color: #334155; }
 .gr-ficha--vazia p { font-size: 12px; color: #64748b; }
+/* Importar / exportar / manual */
+.gr-estante__botoes { display: inline-flex; gap: 4px; }
+.gr-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.gr-modal__caixa--importar { max-width: 760px; }
+.gr-modal__dica--topo { text-align: left; margin: -6px 0 12px; line-height: 1.5; }
+.gr-modal__dica a { color: #fbbf24; text-decoration: underline; }
+.gr-modal .gr-input--codigo { font-family: ui-monospace, Consolas, 'Courier New', monospace; font-size: 12px; line-height: 1.5; resize: vertical; min-height: 140px; max-height: 48vh; white-space: pre; overflow: auto; }
+.gr-importar__linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 12px; }
+.gr-importar__linha .gr-rotulo { margin-left: auto; }
+.gr-importar__resultado { border: 1px solid #1e293b; border-radius: 8px; background: #020617; padding: 10px 12px; font-size: 12px; color: #cbd5e1; max-height: 32vh; overflow-y: auto; }
+.gr-importar__resultado > .gr-rotulo { display: block; margin-bottom: 6px; }
+.gr-importar__resultado p { margin: 0 0 6px; line-height: 1.5; }
+.gr-importar__ok { color: #6ee7b7; }
+.gr-importar__ok i, .gr-importar__erro i { margin-right: 4px; }
+.gr-importar__erro { color: #fca5a5; }
+.gr-importar__lista { margin: 8px 0; padding: 8px 10px; border-radius: 6px; border: 1px solid #1e293b; }
+.gr-importar__lista ul { margin: 4px 0 0; padding-left: 16px; }
+.gr-importar__lista li { margin: 2px 0; line-height: 1.45; }
+.gr-importar__lista li b { color: #94a3b8; font-weight: 600; margin-right: 2px; }
+.gr-importar__lista--erro { border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.05); }
+.gr-importar__lista--erro .gr-rotulo { color: #f87171; }
+.gr-importar__lista--aviso { border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.05); }
+.gr-importar__previa { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #94a3b8; }
+.gr-importar__previa b { color: #e2e8f0; }
+
 /* --- Telas estreitas ---------------------------------------------------- */
 @media (max-width: 900px) {
     .gr-topo { padding: 14px 14px 10px; flex-direction: column; align-items: stretch; }

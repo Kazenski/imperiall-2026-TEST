@@ -2,6 +2,24 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.4.0] — 2026-12-06
+### Escopo
+Grimório do Mestre: **importar e exportar campanhas por texto** (formato "Markdown Grimório" ou JSON), com manual pronto para colar em uma IA e atalho `?grimorio=importar` que abre direto a janela de importação. Permite escrever a campanha fora do site (ex.: IA no celular) e trazê-la pronta, com vínculos resolvidos pelos nomes do cadastro. Sem mudança no banco. **MINOR**.
+
+### Adicionado
+- `js/aoMestre/grimorioFormato.js` (novo, funções puras): `parsearGrimorio` (Markdown/JSON → campanha, com erros por linha, avisos, resumo e resolução de vínculos por nome ignorando acentos/maiúsculas), `gerarMarkdown` (campanha → texto) e `gerarManual` (instruções + lista de nomes do mundo).
+- Botão **Importar** (estante): cola texto ou escolhe arquivo `.md/.txt/.json` → **Pré-visualizar** (erros/avisos/resumo com capítulos e cenas) → **Importar campanha** (criar nova ou **substituir** uma existente) → mensagem de sucesso e **Abrir campanha**. Ids fixos (`gr-importar-texto`, `gr-importar-modo`, `gr-importar-previa`, `gr-importar-confirmar`, `gr-importar-resultado`, `gr-importar-sucesso`) para automação.
+- Botão **Exportar** (sumário): gera o Markdown da campanha atual com os nomes atuais dos vínculos; copiar ou baixar `.md`. Ida e volta testada (exportar → editar → importar substituindo).
+- Botão **Manual para IA** (topo): texto completo com regras do formato, passo a passo no site e lista de NPCs/monstros/personagens/locais/dungeons/itens cadastrados; copiar ou baixar.
+- `docs/grimorio-formato.md`: versão pública do manual (sem a lista de nomes).
+- Atalho `?grimorio=importar`: após o login abre Ao Mestre → Criar Histórias com o modal de importação; sobrevive ao redirect do Google via `sessionStorage` (`js/main.js`).
+
+### Arquivos tocados
+- js/aoMestre/grimorioFormato.js, js/aoMestre/criarHistorias.js, js/main.js, style.css, docs/grimorio-formato.md, AGENTS.md, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local: atalho abre o modal; texto com cercas ```, tipo desconhecido, monstro inexistente e `leva a` sem alvo → 3 avisos e importação liberada; campanha criada com 2 capítulos/5 cenas/2 ligações/6 vínculos; exportar gera Markdown fiel; reimportar em modo Substituir atualiza a sinopse; manual lista os nomes do cadastro.
+
 ## [v2.3.1] — 2026-12-06
 ### Escopo
 Estante do Grimório: cartões apareciam **esmagados** (só a lombada) quando o mestre tinha muitas campanhas; listagem refeita. **PATCH**.

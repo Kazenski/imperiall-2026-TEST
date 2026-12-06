@@ -1,8 +1,82 @@
 {
-  "geradoEm": "2026-12-06T16:46:42+00:00",
-  "versaoAtual": "2.3.1",
-  "totalEntradas": 8,
+  "geradoEm": "2026-12-06T17:02:23+00:00",
+  "versaoAtual": "2.4.0",
+  "totalEntradas": 9,
   "entradas": [
+    {
+      "versao": "2.4.0",
+      "data": "2026-12-06",
+      "autor": "",
+      "escopo": "Grimório do Mestre: **importar e exportar campanhas por texto** (formato \"Markdown Grimório\" ou JSON), com manual pronto para colar em uma IA e atalho `?grimorio=importar` que abre direto a janela de importação. Permite escrever a campanha fora do site (ex.: IA no celular) e trazê-la pronta, com vínculos resolvidos pelos nomes do cadastro. Sem mudança no banco. **MINOR**.",
+      "arquivos": [
+        "js/aoMestre/grimorioFormato.js, js/aoMestre/criarHistorias.js, js/main.js, style.css, docs/grimorio-formato.md, AGENTS.md, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`js/aoMestre/grimorioFormato.js` (novo, funções puras): `parsearGrimorio` (Markdown/JSON → campanha, com erros por linha, avisos, resumo e resolução de vínculos por nome ignorando acentos/maiúsculas), `gerarMarkdown` (campanha → texto) e `gerarManual` (instruções + lista de nomes do mundo)."
+                ],
+                [
+                  "li",
+                  "Botão **Importar** (estante): cola texto ou escolhe arquivo `.md/.txt/.json` → **Pré-visualizar** (erros/avisos/resumo com capítulos e cenas) → **Importar campanha** (criar nova ou **substituir** uma existente) → mensagem de sucesso e **Abrir campanha**. Ids fixos (`gr-importar-texto`, `gr-importar-modo`, `gr-importar-previa`, `gr-importar-confirmar`, `gr-importar-resultado`, `gr-importar-sucesso`) para automação."
+                ],
+                [
+                  "li",
+                  "Botão **Exportar** (sumário): gera o Markdown da campanha atual com os nomes atuais dos vínculos; copiar ou baixar `.md`. Ida e volta testada (exportar → editar → importar substituindo)."
+                ],
+                [
+                  "li",
+                  "Botão **Manual para IA** (topo): texto completo com regras do formato, passo a passo no site e lista de NPCs/monstros/personagens/locais/dungeons/itens cadastrados; copiar ou baixar."
+                ],
+                [
+                  "li",
+                  "`docs/grimorio-formato.md`: versão pública do manual (sem a lista de nomes)."
+                ],
+                [
+                  "li",
+                  "Atalho `?grimorio=importar`: após o login abre Ao Mestre → Criar Histórias com o modal de importação; sobrevive ao redirect do Google via `sessionStorage` (`js/main.js`)."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Harness local: atalho abre o modal; texto com cercas ```, tipo desconhecido, monstro inexistente e `leva a` sem alvo → 3 avisos e importação liberada; campanha criada com 2 capítulos/5 cenas/2 ligações/6 vínculos; exportar gera Markdown fiel; reimportar em modo Substituir atualiza a sinopse; manual lista os nomes do cadastro."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Grimório do Mestre: importar e exportar campanhas por texto…"
+    },
     {
       "versao": "2.3.1",
       "data": "2026-12-06",
