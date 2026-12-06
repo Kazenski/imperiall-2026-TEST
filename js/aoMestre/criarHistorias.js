@@ -1,770 +1,1119 @@
 import { db } from '../core/firebase.js';
-import { collection, getDocs, doc, setDoc, serverTimestamp, query, where } from '../core/firebase.js';
+import { collection, getDocs, getDoc, doc, setDoc, deleteDoc, serverTimestamp, query, where } from '../core/firebase.js';
 import { globalState } from '../core/state.js';
 import { escapeHTML } from '../core/utils.js';
 
-const COLLECTION_HISTORIAS = 'historias_mestre';
+// Grimório do Mestre — "Criar Histórias" em formato de livro.
+// Dados continuam em historias_mestre (1 documento por campanha):
+//   { idMestre, nomeCampanha, isPublic, cor?, sinopse?, dataCriacao, atualizadoEm?,
+//     capitulos: [{ idCapitulo, titulo, notas: [{ idNota, tipo, titulo, conteudo, posicao?, vinculos }], conexoes: [{ idConexao, origem, destino }] }] }
+// `posicao` (do antigo mural) é preservada mas não é mais usada; a ordem do array é a ordem de leitura.
+// `vinculos` mantém npc/monstro (1º de cada) por compatibilidade e ganha `lista: [{ tipo, id, nome }]`.
 
-// Estado Isolado da Aba
+const COLLECTION_HISTORIAS = 'historias_mestre';
+const ATRASO_SALVAR_MS = 800;
+
+const TIPOS = {
+    'post-it': { rotulo: 'Cena', icone: 'fa-feather-alt', classe: 'gr-cena--cena' },
+    'dialogo': { rotulo: 'Diálogo', icone: 'fa-comment-alt', classe: 'gr-cena--dialogo' },
+    'encontro': { rotulo: 'Encontro', icone: 'fa-skull', classe: 'gr-cena--encontro' },
+    'local': { rotulo: 'Local', icone: 'fa-map-marker-alt', classe: 'gr-cena--local' },
+    'pista': { rotulo: 'Pista', icone: 'fa-search', classe: 'gr-cena--pista' }
+};
+const CORES_CAPA = ['#f59e0b', '#38bdf8', '#34d399', '#a78bfa', '#f87171', '#f472b6', '#94a3b8'];
+
+const VINCULOS = {
+    npc: { rotulo: 'NPCs', icone: 'fa-user', fonte: () => valoresMapa(globalState.cache.npcs), nome: n => n.nome, img: n => n.imageUrls?.imagem1 },
+    monstro: { rotulo: 'Bestiário', icone: 'fa-dragon', fonte: () => valoresMapa(globalState.cache.mobs), nome: m => m.nome, img: m => m.imageUrls?.imagem1 },
+    personagem: { rotulo: 'Personagens', icone: 'fa-user-shield', fonte: () => valoresMapa(globalState.cache.players), nome: p => p.nome },
+    item: { rotulo: 'Itens', icone: 'fa-gem', fonte: () => valoresMapa(globalState.cache.allItems), nome: i => i.nome, img: i => i.imagemUrl },
+    local: { rotulo: 'Locais', icone: 'fa-map-marker-alt', fonte: () => carregarTabela('rpg_locations'), nome: l => l.name || l.nome },
+    dungeon: { rotulo: 'Dungeons', icone: 'fa-dungeon', fonte: () => carregarTabela('rpg_dungeons'), nome: d => d.nome || d.name }
+};
+
 const historiasState = {
-    sincronizado: false,
+    carregado: false,
+    carregando: false,
     campanhas: [],
     idCampanhaAtiva: null,
     idCapituloAtivo: null,
-    draggingCard: null,
-    dragOffsetX: 0,
-    dragOffsetY: 0,
-    modoConexao: false,
-    notaOrigemId: null
+    modoLeitura: false,
+    timers: new Map(),
+    pendentes: new Map(),
+    tabelas: {},
+    vinculo: { idNota: null, tipo: 'npc', busca: '' }
 };
 
+// ---------------------------------------------------------------------------------
+// Utilitários
+// ---------------------------------------------------------------------------------
+function valoresMapa(mapa) {
+    return mapa instanceof Map ? Array.from(mapa.values()) : [];
+}
+
+async function carregarTabela(nome) {
+    if (historiasState.tabelas[nome]) return historiasState.tabelas[nome];
+    try {
+        const snap = await getDocs(query(collection(db, nome)));
+        historiasState.tabelas[nome] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) {
+        console.error('[Histórias] Falha ao carregar ' + nome, e);
+        historiasState.tabelas[nome] = [];
+    }
+    return historiasState.tabelas[nome];
+}
+
+function novoId(prefixo) {
+    return `${prefixo}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function uidAtual() {
+    return globalState.userId || (globalState.currentUser && globalState.currentUser.uid) || null;
+}
+
+function ehAdmin() {
+    return !!(globalState.isAdmin || globalState.userRole === 'admin');
+}
+
+function campAtiva() {
+    return historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva) || null;
+}
+
+function capAtivo() {
+    const camp = campAtiva();
+    if (!camp) return null;
+    return (camp.capitulos || []).find(c => c.idCapitulo === historiasState.idCapituloAtivo) || null;
+}
+
+function normalizarCampanha(camp) {
+    if (!Array.isArray(camp.capitulos)) camp.capitulos = [];
+    camp.capitulos.forEach(cap => {
+        if (!Array.isArray(cap.notas)) cap.notas = [];
+        if (!Array.isArray(cap.conexoes)) cap.conexoes = [];
+        cap.notas.forEach(n => {
+            if (!TIPOS[n.tipo]) n.tipo = 'post-it';
+            if (!n.vinculos) n.vinculos = {};
+            if (!Array.isArray(n.vinculos.lista)) {
+                n.vinculos.lista = [];
+                if (n.vinculos.npc) n.vinculos.lista.push({ tipo: 'npc', id: n.vinculos.npc, nome: nomeDoVinculo('npc', n.vinculos.npc) });
+                if (n.vinculos.monstro) n.vinculos.lista.push({ tipo: 'monstro', id: n.vinculos.monstro, nome: nomeDoVinculo('monstro', n.vinculos.monstro) });
+            }
+        });
+    });
+    if (!camp.cor) camp.cor = CORES_CAPA[0];
+    return camp;
+}
+
+function nomeDoVinculo(tipo, id) {
+    const def = VINCULOS[tipo];
+    if (!def) return '';
+    const fonte = def.fonte();
+    if (Array.isArray(fonte)) {
+        const achado = fonte.find(x => x.id === id);
+        if (achado) return def.nome(achado) || '';
+    }
+    return '';
+}
+
+function imagemDoVinculo(tipo, id) {
+    const def = VINCULOS[tipo];
+    if (!def || !def.img) return '';
+    const fonte = def.fonte();
+    if (!Array.isArray(fonte)) return '';
+    const achado = fonte.find(x => x.id === id);
+    return achado ? (def.img(achado) || '') : '';
+}
+
+function paragrafos(texto) {
+    const partes = String(texto || '').split(/\n{2,}|\n/).map(p => p.trim()).filter(Boolean);
+    if (!partes.length) return '<p class="gr-leitura__vazio">— sem texto —</p>';
+    return partes.map(p => `<p>${escapeHTML(p)}</p>`).join('');
+}
+
+function dataFormatada(ts) {
+    try {
+        const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : (ts ? new Date(ts) : null);
+        if (!d || isNaN(d)) return '';
+        return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch { return ''; }
+}
+
+function corValida(cor) {
+    return CORES_CAPA.includes(cor) ? cor : CORES_CAPA[0];
+}
+
+// ---------------------------------------------------------------------------------
+// Salvamento (debounce + flush)
+// ---------------------------------------------------------------------------------
+function setStatus(texto, classe = '') {
+    const el = document.getElementById('gr-status');
+    if (!el) return;
+    el.textContent = texto;
+    el.className = 'gr-status ' + classe;
+}
+
+function agendarSalvar(camp, imediato = false) {
+    if (!camp || !camp.id) return;
+    historiasState.pendentes.set(camp.id, camp);
+    setStatus('Salvando…', 'gr-status--pendente');
+    clearTimeout(historiasState.timers.get(camp.id));
+    if (imediato) return salvarPendentes();
+    historiasState.timers.set(camp.id, setTimeout(salvarPendentes, ATRASO_SALVAR_MS));
+}
+
+async function salvarPendentes() {
+    const lote = Array.from(historiasState.pendentes.values());
+    historiasState.pendentes.clear();
+    let erro = false;
+    for (const camp of lote) {
+        clearTimeout(historiasState.timers.get(camp.id));
+        try {
+            await setDoc(doc(db, COLLECTION_HISTORIAS, camp.id), {
+                nomeCampanha: camp.nomeCampanha,
+                sinopse: camp.sinopse || '',
+                cor: corValida(camp.cor),
+                isPublic: !!camp.isPublic,
+                capitulos: camp.capitulos,
+                atualizadoEm: serverTimestamp()
+            }, { merge: true });
+        } catch (e) {
+            erro = true;
+            console.error('[Histórias] Erro ao salvar campanha', camp.id, e);
+            historiasState.pendentes.set(camp.id, camp);
+        }
+    }
+    if (erro) setStatus('Erro ao salvar — tentando de novo…', 'gr-status--erro');
+    else {
+        const h = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        setStatus(`Salvo às ${h}`, 'gr-status--ok');
+    }
+}
+
+window.addEventListener('beforeunload', () => {
+    if (historiasState.pendentes.size) salvarPendentes();
+});
+
+// ---------------------------------------------------------------------------------
+// Render principal
+// ---------------------------------------------------------------------------------
 export async function renderCriarHistoriasTab() {
     const container = document.getElementById('criar-historias-content');
     if (!container) return;
 
     container.innerHTML = `
-        <div class="w-full h-full fade-in flex flex-col p-6 overflow-hidden bg-slate-950">
-            
-            <header class="text-left mb-6 border-b border-slate-700 pb-4 shrink-0 flex justify-between items-end">
-                <div>
-                    <h1 class="text-3xl font-bold font-cinzel text-amber-500 tracking-widest drop-shadow-md"><i class="fas fa-project-diagram mr-2"></i> Criar Histórias</h1>
-                    <p class="text-slate-400 mt-1 text-xs italic">Crie campanhas, capítulos e interligue anotações num mural digital.</p>
-                </div>
-                <div class="flex gap-2">
-                    <button id="tab-minhas-historias" onclick="window.criarHistorias.mostrarWorkspace()" class="bg-amber-600/20 border border-amber-500 text-amber-500 px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all">Minhas Campanhas</button>
-                    <button id="tab-comunidade" onclick="window.criarHistorias.abrirComunidade()" class="bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all hover:bg-slate-700">Modelos da Comunidade</button>
+        <div id="gr-root" class="gr fade-in">
+            <header class="gr-topo">
+                <div class="gr-topo__texto">
+                    <h1 class="gr-topo__titulo"><i class="fas fa-book-open"></i> Grimório do Mestre</h1>
+                    <p class="gr-topo__sub">Escreva suas campanhas como um livro: capítulos, cenas e diálogos ligados aos NPCs, monstros, locais e itens do mundo.</p>
                 </div>
-            </header>
+                <div class="gr-topo__acoes">
+                    <span id="gr-status" class="gr-status"></span>
+                    <button type="button" data-acao="ver-estante" class="gr-tab gr-tab--ativa">Minhas campanhas</button>
+                    <button type="button" data-acao="ver-comunidade" class="gr-tab">Comunidade</button>
+                </div>
+            </header>
 
-            <div id="historias-sync-screen" class="${historiasState.sincronizado ? 'hidden' : 'flex'} flex-1 flex-col items-center justify-center p-6 text-center">
-                <div class="max-w-md bg-slate-900 border border-amber-500/30 p-8 rounded-xl shadow-2xl space-y-6">
-                    <div class="text-amber-500 text-5xl mb-2"><i class="fas fa-scroll animate-pulse"></i></div>
-                    <h3 class="font-cinzel text-2xl text-slate-200 tracking-wide">Crônicas do Mestre</h3>
-                    <p class="text-xs text-slate-400 leading-relaxed">
-                        Para poupar performance, o mural e seus arquivos de história são carregados apenas quando você decidir trabalhar neles.
-                    </p>
-                    <button onclick="window.criarHistorias.sincronizar()" id="btn-sync-historias" class="w-full bg-amber-600 hover:bg-amber-500 text-black font-bold uppercase tracking-widest py-3 px-6 rounded transition-all shadow-lg text-xs">
-                        <i class="fas fa-cloud-download-alt mr-2"></i> Sincronizar Minhas Campanhas
-                    </button>
-                </div>
+            <div id="gr-workspace" class="gr-corpo">
+                <aside id="gr-estante" class="gr-estante custom-scroll"></aside>
+                <aside id="gr-sumario" class="gr-sumario custom-scroll"></aside>
+                <main id="gr-pagina" class="gr-pagina custom-scroll"></main>
             </div>
 
-            <div id="historias-workspace" class="${historiasState.sincronizado ? 'flex' : 'hidden'} flex-1 h-full w-full overflow-hidden border border-slate-700 rounded-xl shadow-2xl">
-                
-                <aside class="w-64 bg-[#0a0f18] border-r border-slate-700 flex flex-col shrink-0 overflow-hidden">
-                    <div class="p-3 bg-slate-900 border-b border-slate-700 flex items-center justify-between gap-2 shrink-0">
-                        <span class="font-cinzel text-[10px] font-bold text-amber-500 tracking-wider uppercase">Minhas Gavetas</span>
-                        <button onclick="window.criarHistorias.novaCampanha()" class="bg-amber-600/10 hover:bg-amber-600 border border-amber-500/30 hover:border-amber-500 text-amber-400 hover:text-black w-6 h-6 flex items-center justify-center rounded transition-all text-[10px]" title="Nova Campanha">
-                            <i class="fas fa-plus"></i>
-                        </button>
-                    </div>
-                    
-                    <div class="p-2 bg-slate-900 border-b border-slate-700 shrink-0">
-                        <select id="select-campanha-ativa" onchange="window.criarHistorias.selecionarCampanha(this.value)" class="w-full bg-slate-950 border border-slate-600 rounded text-slate-200 text-[10px] p-2 focus:border-amber-500 outline-none font-bold uppercase tracking-widest">
-                            <option value="">-- Selecione a Campanha --</option>
-                        </select>
-                    </div>
+            <div id="gr-comunidade" class="gr-comunidade custom-scroll hidden"></div>
+        </div>
+    `;
 
-                    <div class="p-3 bg-slate-900 border-b border-slate-700 flex items-center justify-between gap-2 shrink-0">
-                        <span class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Capítulos / Seções</span>
-                        <button id="btn-novo-capitulo" onclick="window.criarHistorias.novoCapitulo()" class="text-slate-400 hover:text-amber-400 text-xs transition-colors hidden" title="Novo Capítulo">
-                            <i class="fas fa-folder-plus"></i>
-                        </button>
-                    </div>
-                    
-                    <div id="lista-capitulos-container" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-1 bg-slate-950/40">
-                        <p class="text-[10px] text-slate-500 italic text-center mt-4 px-2">Selecione uma campanha acima para gerenciar.</p>
-                    </div>
-                </aside>
+    const root = document.getElementById('gr-root');
+    root.addEventListener('click', tratarClique);
+    root.addEventListener('input', tratarInput);
+    root.addEventListener('change', tratarChange);
 
-                <section class="flex-1 flex flex-col overflow-hidden bg-[#070b12] relative">
-                    <div class="h-12 bg-slate-900/95 border-b border-slate-700 flex items-center justify-between px-4 shrink-0 z-20 shadow-md">
-                        <h4 id="txt-capitulo-titulo-atual" class="font-cinzel text-sm font-bold text-slate-400 tracking-wide">Área de Trabalho</h4>
-                        
-                        <div id="mural-toolbar-actions" class="hidden items-center gap-2">
-                            <button onclick="window.criarHistorias.adicionarNota('post-it')" class="bg-amber-900/20 hover:bg-amber-600/30 border border-amber-500/50 text-amber-400 px-3 py-1.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all">
-                                <i class="fas fa-sticky-note mr-1"></i> Nova Nota
-                            </button>
-                            <button onclick="window.criarHistorias.adicionarNota('dialogo')" class="bg-sky-900/20 hover:bg-sky-600/30 border border-sky-500/50 text-sky-400 px-3 py-1.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all">
-                                <i class="fas fa-comment-alt mr-1"></i> Foco / NPC
-                            </button>
-                            <button id="btn-toggle-conexao" onclick="window.criarHistorias.alternarModoConexao()" class="bg-slate-800 border border-slate-600 text-slate-400 px-3 py-1.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all ml-4">
-                                <i class="fas fa-project-diagram mr-1"></i> Conectar
-                            </button>
-                        </div>
-                    </div>
+    if (!historiasState.carregado) {
+        await carregarCampanhas();
+    }
+    renderTudo();
+}
 
-                    <div id="mural-canvas-container" class="flex-1 relative overflow-auto custom-scroll bg-slate-950/20" onscroll="window.criarHistorias.renderizarLinhas()">
-                        <svg id="mural-svg-connections" class="absolute inset-0 pointer-events-none w-[4000px] h-[4000px] min-w-full min-h-full z-0"></svg>
-                        <div id="mural-notes-grid" class="absolute inset-0 w-[4000px] h-[4000px] pointer-events-none z-10"></div>
-                    </div>
-                </section>
-            </div>                         
+function renderTudo() {
+    renderEstante();
+    renderSumario();
+    renderPagina();
+}
 
-            <div id="historias-comunidade" class="hidden flex-1 flex-col overflow-hidden bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-6 relative">
-                            <h2 class="text-2xl font-cinzel font-bold text-amber-500 mb-6 border-b border-slate-700 pb-2 drop-shadow-md">Acervo de Campanhas Públicas</h2>
-                            <div id="lista-comunidade-grid" class="flex-1 overflow-y-auto custom-scroll grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-10 content-start">
-                                    </div>
-            </div>
-        </div>
-    `;
-
-    if (historiasState.sincronizado) {
-        window.criarHistorias.atualizarSelectCampanhas();
-        if (historiasState.idCampanhaAtiva) {
-            document.getElementById('select-campanha-ativa').value = historiasState.idCampanhaAtiva;
-            window.criarHistorias.selecionarCampanha(historiasState.idCampanhaAtiva);
-        }
+async function carregarCampanhas() {
+    const uid = uidAtual();
+    if (!uid) return;
+    historiasState.carregando = true;
+    renderEstante();
+    try {
+        const q = ehAdmin()
+            ? query(collection(db, COLLECTION_HISTORIAS))
+            : query(collection(db, COLLECTION_HISTORIAS), where('idMestre', '==', uid));
+        const snap = await getDocs(q);
+        historiasState.campanhas = snap.docs
+            .map(d => normalizarCampanha({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.nomeCampanha || '').localeCompare(b.nomeCampanha || ''));
+        historiasState.carregado = true;
+    } catch (e) {
+        console.error('[Histórias] Erro ao carregar campanhas', e);
+        setStatus('Não foi possível carregar suas campanhas.', 'gr-status--erro');
+    } finally {
+        historiasState.carregando = false;
     }
 }
 
-// ----------------------------------------------------------------------------------
-// AÇÕES GLOBAIS (O ESCRITORIO DO MESTRE)
-// ----------------------------------------------------------------------------------
+// --- Estante ---------------------------------------------------------------------
+function renderEstante() {
+    const el = document.getElementById('gr-estante');
+    if (!el) return;
+
+    if (historiasState.carregando) {
+        el.innerHTML = `<div class="gr-vazio"><i class="fas fa-spinner fa-spin"></i> Abrindo o grimório…</div>`;
+        return;
+    }
+
+    const cards = historiasState.campanhas.map(c => {
+        const ativa = c.id === historiasState.idCampanhaAtiva;
+        const nCaps = (c.capitulos || []).length;
+        const nCenas = (c.capitulos || []).reduce((s, cap) => s + (cap.notas || []).length, 0);
+        const minha = c.idMestre === uidAtual();
+        return `
+            <button type="button" class="gr-livro ${ativa ? 'gr-livro--ativo' : ''}" data-acao="abrir-campanha" data-id="${escapeHTML(c.id)}" style="--gr-cor:${corValida(c.cor)}">
+                <span class="gr-livro__lombada"></span>
+                <span class="gr-livro__corpo">
+                    <span class="gr-livro__nome">${escapeHTML(c.nomeCampanha || 'Sem nome')}</span>
+                    <span class="gr-livro__meta">${nCaps} cap. · ${nCenas} cenas${c.isPublic ? ' · <i class="fas fa-globe" title="Pública"></i>' : ''}${!minha ? ' · <i class="fas fa-user-secret" title="De outro mestre"></i>' : ''}</span>
+                </span>
+            </button>`;
+    }).join('');
+
+    el.innerHTML = `
+        <div class="gr-estante__topo">
+            <span class="gr-rotulo">Estante</span>
+            <button type="button" class="gr-btn gr-btn--mini" data-acao="nova-campanha" title="Nova campanha"><i class="fas fa-plus"></i> Nova</button>
+        </div>
+        ${cards || `<div class="gr-vazio">Nenhuma campanha ainda.<br>Clique em <b>Nova</b> para começar seu primeiro livro.</div>`}
+    `;
+}
+
+// --- Sumário ---------------------------------------------------------------------
+function renderSumario() {
+    const el = document.getElementById('gr-sumario');
+    if (!el) return;
+    const camp = campAtiva();
+
+    if (!camp) {
+        el.innerHTML = `<div class="gr-vazio gr-vazio--alto"><i class="fas fa-book"></i><p>Escolha uma campanha na estante ou crie uma nova.</p></div>`;
+        return;
+    }
+
+    const caps = camp.capitulos.map((cap, i) => {
+        const ativo = cap.idCapitulo === historiasState.idCapituloAtivo;
+        const cenas = ativo ? cap.notas.map((n, j) => {
+            const t = TIPOS[n.tipo] || TIPOS['post-it'];
+            return `<button type="button" class="gr-sumario__cena" data-acao="ir-cena" data-nota="${escapeHTML(n.idNota)}">
+                        <i class="fas ${t.icone}"></i> <span>${j + 1}. ${escapeHTML(n.titulo || t.rotulo)}</span>
+                    </button>`;
+        }).join('') : '';
+        return `
+            <div class="gr-sumario__cap ${ativo ? 'gr-sumario__cap--ativo' : ''}">
+                <button type="button" class="gr-sumario__capbtn" data-acao="abrir-capitulo" data-cap="${escapeHTML(cap.idCapitulo)}">
+                    <span class="gr-sumario__num">${i + 1}</span>
+                    <span class="gr-sumario__captitulo">${escapeHTML(cap.titulo || 'Capítulo')}</span>
+                    <span class="gr-sumario__qtd">${cap.notas.length}</span>
+                </button>
+                ${cenas ? `<div class="gr-sumario__cenas">${cenas}</div>` : ''}
+            </div>`;
+    }).join('');
+
+    el.innerHTML = `
+        <div class="gr-sumario__capa" style="--gr-cor:${corValida(camp.cor)}">
+            <input type="text" class="gr-input gr-input--titulo" data-campo="camp-nome" value="${escapeHTML(camp.nomeCampanha || '')}" placeholder="Nome da campanha" maxlength="80">
+            <textarea class="gr-input gr-input--sinopse" data-campo="camp-sinopse" rows="2" placeholder="Sinopse (opcional)…">${escapeHTML(camp.sinopse || '')}</textarea>
+            <div class="gr-sumario__opcoes">
+                <label class="gr-check ${camp.isPublic ? 'gr-check--on' : ''}">
+                    <input type="checkbox" data-campo="camp-publica" ${camp.isPublic ? 'checked' : ''}> Compartilhar na Comunidade
+                </label>
+                <div class="gr-cores">
+                    ${CORES_CAPA.map(c => `<button type="button" class="gr-cor ${c === corValida(camp.cor) ? 'gr-cor--on' : ''}" data-acao="cor-campanha" data-cor="${c}" style="--gr-cor:${c}" title="Cor da capa"></button>`).join('')}
+                </div>
+            </div>
+        </div>
+        <div class="gr-sumario__topo">
+            <span class="gr-rotulo">Sumário</span>
+            <button type="button" class="gr-btn gr-btn--mini" data-acao="novo-capitulo"><i class="fas fa-plus"></i> Capítulo</button>
+        </div>
+        <div class="gr-sumario__lista">
+            ${caps || `<div class="gr-vazio">Sem capítulos. Crie o primeiro.</div>`}
+        </div>
+        <div class="gr-sumario__rodape">
+            <button type="button" class="gr-link gr-link--perigo" data-acao="excluir-campanha"><i class="fas fa-trash"></i> Excluir campanha</button>
+        </div>
+    `;
+}
+
+// --- Página ----------------------------------------------------------------------
+function renderPagina() {
+    const el = document.getElementById('gr-pagina');
+    if (!el) return;
+    const camp = campAtiva();
+    const cap = capAtivo();
+    const scroll = el.scrollTop;
+
+    if (!camp) {
+        el.innerHTML = `
+            <div class="gr-vazio gr-vazio--pagina">
+                <i class="fas fa-feather-alt"></i>
+                <h3>O livro está fechado</h3>
+                <p>Escolha uma campanha na estante à esquerda ou crie uma nova para começar a escrever.</p>
+            </div>`;
+        return;
+    }
+    if (!cap) {
+        el.innerHTML = `
+            <div class="gr-vazio gr-vazio--pagina">
+                <i class="fas fa-bookmark"></i>
+                <h3>${escapeHTML(camp.nomeCampanha || 'Campanha')}</h3>
+                ${camp.sinopse ? `<p class="gr-vazio__sinopse">${escapeHTML(camp.sinopse)}</p>` : ''}
+                <p>Escolha um capítulo no sumário${camp.capitulos.length ? '' : ' — ou crie o primeiro'}.</p>
+            </div>`;
+        return;
+    }
+
+    const idx = camp.capitulos.indexOf(cap);
+    const leitura = historiasState.modoLeitura;
+    const cenas = cap.notas.map((n, i) => leitura ? htmlCenaLeitura(n, i, cap) : htmlCenaEdicao(n, i, cap)).join('');
+
+    el.innerHTML = `
+        <div class="gr-folha ${leitura ? 'gr-folha--leitura' : ''}" style="--gr-cor:${corValida(camp.cor)}">
+            <div class="gr-folha__cabecalho">
+                <div class="gr-folha__capinfo">
+                    <span class="gr-folha__sobre">${escapeHTML(camp.nomeCampanha || '')} · Capítulo ${idx + 1}</span>
+                    ${leitura
+                        ? `<h2 class="gr-folha__titulo">${escapeHTML(cap.titulo || 'Capítulo')}</h2>`
+                        : `<input type="text" class="gr-input gr-input--cap" data-campo="cap-titulo" value="${escapeHTML(cap.titulo || '')}" placeholder="Título do capítulo" maxlength="120">`}
+                </div>
+                <div class="gr-folha__acoes">
+                    <button type="button" class="gr-btn gr-btn--mini ${leitura ? 'gr-btn--ativo' : ''}" data-acao="modo-leitura" title="Alternar modo leitura"><i class="fas ${leitura ? 'fa-pen' : 'fa-glasses'}"></i> ${leitura ? 'Editar' : 'Ler'}</button>
+                    ${leitura ? '' : `
+                    <button type="button" class="gr-btn gr-btn--icone" data-acao="mover-capitulo" data-dir="-1" title="Mover capítulo para cima" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                    <button type="button" class="gr-btn gr-btn--icone" data-acao="mover-capitulo" data-dir="1" title="Mover capítulo para baixo" ${idx === camp.capitulos.length - 1 ? 'disabled' : ''}><i class="fas fa-arrow-down"></i></button>
+                    <button type="button" class="gr-btn gr-btn--icone gr-btn--perigo" data-acao="excluir-capitulo" title="Excluir capítulo"><i class="fas fa-trash"></i></button>`}
+                </div>
+            </div>
+
+            <div class="gr-folha__cenas">
+                ${cenas || `<div class="gr-vazio">Capítulo em branco. Adicione a primeira cena abaixo.</div>`}
+            </div>
+
+            ${leitura ? '' : `
+            <div class="gr-folha__adicionar">
+                <span class="gr-rotulo">Adicionar</span>
+                ${Object.entries(TIPOS).map(([tipo, t]) => `<button type="button" class="gr-btn gr-btn--mini" data-acao="nova-cena" data-tipo="${tipo}"><i class="fas ${t.icone}"></i> ${t.rotulo}</button>`).join('')}
+            </div>`}
+        </div>
+    `;
+    ajustarAlturas(el);
+    el.scrollTop = scroll;
+}
+
+function htmlChipsVinculos(nota, editavel) {
+    const lista = nota.vinculos?.lista || [];
+    const chips = lista.map(v => {
+        const def = VINCULOS[v.tipo] || { icone: 'fa-link', rotulo: v.tipo };
+        const nome = v.nome || nomeDoVinculo(v.tipo, v.id) || 'Sem nome';
+        const img = imagemDoVinculo(v.tipo, v.id);
+        return `<span class="gr-chip gr-chip--${escapeHTML(v.tipo)}" title="${escapeHTML(def.rotulo)}">
+                    ${img ? `<img src="${escapeHTML(img)}" alt="" loading="lazy">` : `<i class="fas ${def.icone}"></i>`}
+                    <span>${escapeHTML(nome)}</span>
+                    ${editavel ? `<button type="button" class="gr-chip__x" data-acao="remover-vinculo" data-nota="${escapeHTML(nota.idNota)}" data-tipo="${escapeHTML(v.tipo)}" data-id="${escapeHTML(v.id)}" title="Remover vínculo">&times;</button>` : ''}
+                </span>`;
+    }).join('');
+    return chips;
+}
+
+function htmlLigacoes(nota, cap, editavel) {
+    const saidas = cap.conexoes.filter(c => c.origem === nota.idNota);
+    const entradas = cap.conexoes.filter(c => c.destino === nota.idNota);
+    const nomeCena = id => {
+        const n = cap.notas.find(x => x.idNota === id);
+        if (!n) return null;
+        return `${cap.notas.indexOf(n) + 1}. ${n.titulo || (TIPOS[n.tipo] || TIPOS['post-it']).rotulo}`;
+    };
+
+    const chipsSaida = saidas.map(c => {
+        const nome = nomeCena(c.destino);
+        if (!nome) return '';
+        return `<span class="gr-chip gr-chip--ligacao">
+                    <button type="button" class="gr-chip__ir" data-acao="ir-cena" data-nota="${escapeHTML(c.destino)}"><i class="fas fa-arrow-right"></i> ${escapeHTML(nome)}</button>
+                    ${editavel ? `<button type="button" class="gr-chip__x" data-acao="remover-ligacao" data-id="${escapeHTML(c.idConexao)}" title="Remover ligação">&times;</button>` : ''}
+                </span>`;
+    }).join('');
+
+    const vemDe = entradas.map(c => nomeCena(c.origem)).filter(Boolean);
+    const textoEntradas = vemDe.length ? `<span class="gr-ligacoes__entrada" title="Cenas que levam até aqui"><i class="fas fa-level-down-alt"></i> vem de: ${vemDe.map(escapeHTML).join(', ')}</span>` : '';
+
+    const outras = cap.notas.filter(n => n.idNota !== nota.idNota && !saidas.some(s => s.destino === n.idNota));
+    const seletor = editavel && outras.length ? `
+        <select class="gr-select" data-campo="ligacao" data-nota="${escapeHTML(nota.idNota)}">
+            <option value="">→ leva a…</option>
+            ${outras.map(n => `<option value="${escapeHTML(n.idNota)}">${escapeHTML(nomeCena(n.idNota))}</option>`).join('')}
+        </select>` : '';
+
+    if (!chipsSaida && !textoEntradas && !seletor) return '';
+    return `<div class="gr-ligacoes">${chipsSaida}${seletor}${textoEntradas}</div>`;
+}
+
+function htmlRetratoDialogo(nota) {
+    const npc = (nota.vinculos?.lista || []).find(v => v.tipo === 'npc' || v.tipo === 'personagem' || v.tipo === 'monstro');
+    if (!npc) return '';
+    const img = imagemDoVinculo(npc.tipo, npc.id);
+    const nome = npc.nome || nomeDoVinculo(npc.tipo, npc.id) || '';
+    return `<div class="gr-cena__falante">
+                ${img ? `<img src="${escapeHTML(img)}" alt="" loading="lazy">` : `<i class="fas ${VINCULOS[npc.tipo].icone}"></i>`}
+                <span>${escapeHTML(nome)}</span>
+            </div>`;
+}
+
+function htmlCenaEdicao(nota, i, cap) {
+    const t = TIPOS[nota.tipo] || TIPOS['post-it'];
+    const id = escapeHTML(nota.idNota);
+    return `
+        <article id="gr-cena-${id}" class="gr-cena ${t.classe}" data-nota="${id}">
+            <header class="gr-cena__cab">
+                <span class="gr-cena__num">${i + 1}</span>
+                <select class="gr-select gr-select--tipo" data-campo="nota-tipo" data-nota="${id}" title="Tipo da cena">
+                    ${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === nota.tipo ? 'selected' : ''}>${v.rotulo}</option>`).join('')}
+                </select>
+                <input type="text" class="gr-input gr-input--cena" data-campo="nota-titulo" data-nota="${id}" value="${escapeHTML(nota.titulo || '')}" placeholder="Título da ${t.rotulo.toLowerCase()}" maxlength="120">
+                <div class="gr-cena__acoes">
+                    <button type="button" class="gr-btn gr-btn--icone" data-acao="mover-cena" data-nota="${id}" data-dir="-1" title="Subir" ${i === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                    <button type="button" class="gr-btn gr-btn--icone" data-acao="mover-cena" data-nota="${id}" data-dir="1" title="Descer" ${i === cap.notas.length - 1 ? 'disabled' : ''}><i class="fas fa-arrow-down"></i></button>
+                    <button type="button" class="gr-btn gr-btn--icone gr-btn--perigo" data-acao="excluir-cena" data-nota="${id}" title="Excluir cena"><i class="fas fa-trash"></i></button>
+                </div>
+            </header>
+            ${nota.tipo === 'dialogo' ? htmlRetratoDialogo(nota) : ''}
+            <textarea class="gr-cena__texto" data-campo="nota-texto" data-nota="${id}" rows="3" placeholder="${nota.tipo === 'dialogo' ? 'O que o personagem diz…' : 'Escreva a cena: o que acontece, o que os jogadores veem, ganchos, segredos do mestre…'}">${escapeHTML(nota.conteudo || '')}</textarea>
+            <footer class="gr-cena__rodape">
+                <div class="gr-chips">
+                    ${htmlChipsVinculos(nota, true)}
+                    <button type="button" class="gr-chip gr-chip--add" data-acao="abrir-vinculo" data-nota="${id}"><i class="fas fa-link"></i> Vincular</button>
+                </div>
+                ${htmlLigacoes(nota, cap, true)}
+            </footer>
+        </article>`;
+}
+
+function htmlCenaLeitura(nota, i, cap) {
+    const t = TIPOS[nota.tipo] || TIPOS['post-it'];
+    const id = escapeHTML(nota.idNota);
+    const chips = htmlChipsVinculos(nota, false);
+    const ligacoes = htmlLigacoes(nota, cap, false);
+    return `
+        <article id="gr-cena-${id}" class="gr-cena gr-cena--leitura ${t.classe}" data-nota="${id}">
+            <header class="gr-cena__cab">
+                <span class="gr-cena__num">${i + 1}</span>
+                <span class="gr-cena__tipo"><i class="fas ${t.icone}"></i> ${t.rotulo}</span>
+                <h3 class="gr-cena__titulo">${escapeHTML(nota.titulo || t.rotulo)}</h3>
+            </header>
+            ${nota.tipo === 'dialogo' ? htmlRetratoDialogo(nota) : ''}
+            <div class="gr-leitura ${nota.tipo === 'dialogo' ? 'gr-leitura--fala' : ''}">${paragrafos(nota.conteudo)}</div>
+            ${chips || ligacoes ? `<footer class="gr-cena__rodape"><div class="gr-chips">${chips}</div>${ligacoes}</footer>` : ''}
+        </article>`;
+}
+
+function ajustarAlturas(raiz) {
+    (raiz || document).querySelectorAll('textarea.gr-cena__texto, textarea.gr-input--sinopse').forEach(autoAltura);
+}
+
+function autoAltura(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = (ta.scrollHeight + 2) + 'px';
+}
+
+// ---------------------------------------------------------------------------------
+// Eventos (delegação)
+// ---------------------------------------------------------------------------------
+function tratarInput(e) {
+    const el = e.target;
+    const campo = el.dataset?.campo;
+    if (!campo) return;
+    const camp = campAtiva();
+
+    if (campo === 'vinc-busca') {
+        historiasState.vinculo.busca = el.value;
+        renderListaVinculo();
+        return;
+    }
+    if (!camp) return;
+
+    if (campo === 'camp-nome') { camp.nomeCampanha = el.value; agendarSalvar(camp); return; }
+    if (campo === 'camp-sinopse') { camp.sinopse = el.value; autoAltura(el); agendarSalvar(camp); return; }
+
+    const cap = capAtivo();
+    if (!cap) return;
+    if (campo === 'cap-titulo') { cap.titulo = el.value; agendarSalvar(camp); return; }
+
+    const nota = cap.notas.find(n => n.idNota === el.dataset.nota);
+    if (!nota) return;
+    if (campo === 'nota-titulo') { nota.titulo = el.value; agendarSalvar(camp); }
+    else if (campo === 'nota-texto') { nota.conteudo = el.value; autoAltura(el); agendarSalvar(camp); }
+}
+
+function tratarChange(e) {
+    const el = e.target;
+    const campo = el.dataset?.campo;
+    if (!campo) return;
+    const camp = campAtiva();
+    if (!camp) return;
+
+    if (campo === 'camp-publica') {
+        camp.isPublic = !!el.checked;
+        el.closest('label')?.classList.toggle('gr-check--on', camp.isPublic);
+        agendarSalvar(camp, true);
+        renderEstante();
+        return;
+    }
+    if (campo === 'camp-nome' || campo === 'camp-sinopse') {
+        agendarSalvar(camp, true);
+        renderEstante();
+        return;
+    }
+    const cap = capAtivo();
+    if (!cap) return;
+    if (campo === 'cap-titulo') { agendarSalvar(camp, true); renderSumario(); return; }
+
+    const nota = cap.notas.find(n => n.idNota === el.dataset.nota);
+    if (!nota) return;
+
+    if (campo === 'nota-tipo') {
+        nota.tipo = TIPOS[el.value] ? el.value : 'post-it';
+        agendarSalvar(camp, true);
+        renderSumario();
+        renderPagina();
+    } else if (campo === 'ligacao') {
+        const destino = el.value;
+        if (!destino) return;
+        if (!cap.conexoes.some(c => c.origem === nota.idNota && c.destino === destino)) {
+            cap.conexoes.push({ idConexao: novoId('con'), origem: nota.idNota, destino });
+            agendarSalvar(camp, true);
+        }
+        renderPagina();
+    } else if (campo === 'nota-titulo') {
+        agendarSalvar(camp, true);
+        renderSumario();
+    } else if (campo === 'nota-texto') {
+        agendarSalvar(camp, true);
+    }
+}
+
+async function tratarClique(e) {
+    const btn = e.target.closest('[data-acao]');
+    if (!btn || btn.disabled) return;
+    const acao = btn.dataset.acao;
+    const api = window.criarHistorias;
+
+    switch (acao) {
+        case 'ver-estante': return api.mostrarWorkspace();
+        case 'ver-comunidade': return api.abrirComunidade();
+        case 'nova-campanha': return api.novaCampanha();
+        case 'abrir-campanha': return api.selecionarCampanha(btn.dataset.id);
+        case 'excluir-campanha': return api.excluirCampanha();
+        case 'cor-campanha': return api.definirCor(btn.dataset.cor);
+        case 'novo-capitulo': return api.novoCapitulo();
+        case 'abrir-capitulo': return api.selecionarCapitulo(btn.dataset.cap);
+        case 'mover-capitulo': return api.moverCapitulo(parseInt(btn.dataset.dir, 10));
+        case 'excluir-capitulo': return api.excluirCapitulo();
+        case 'modo-leitura': return api.alternarLeitura();
+        case 'nova-cena': return api.adicionarNota(btn.dataset.tipo);
+        case 'mover-cena': return api.moverNota(btn.dataset.nota, parseInt(btn.dataset.dir, 10));
+        case 'excluir-cena': return api.apagarNota(btn.dataset.nota);
+        case 'ir-cena': return api.irParaCena(btn.dataset.nota);
+        case 'abrir-vinculo': return api.abrirVinculo(btn.dataset.nota);
+        case 'vinc-tab': return api.trocarAbaVinculo(btn.dataset.tipo);
+        case 'vinc-add': return api.adicionarVinculo(btn.dataset.tipo, btn.dataset.id, btn.dataset.nome);
+        case 'remover-vinculo': return api.removerVinculo(btn.dataset.nota, btn.dataset.tipo, btn.dataset.id);
+        case 'remover-ligacao': return api.removerLigacao(btn.dataset.id);
+        case 'confirmar-nova-campanha': return api.confirmarNovaCampanha();
+        case 'escolher-cor-nova': {
+            document.querySelectorAll('#gr-modal .gr-cor').forEach(c => c.classList.toggle('gr-cor--on', c === btn));
+            return;
+        }
+        case 'comunidade-ler': return api.lerCampanhaComunidade(btn.dataset.id);
+        case 'comunidade-copiar': return api.duplicarCampanhaComunidade(btn.dataset.id);
+        case 'fechar-modal': return fecharModal();
+        default: return;
+    }
+}
+
+// ---------------------------------------------------------------------------------
+// Modal genérico
+// ---------------------------------------------------------------------------------
+function abrirModal(html, classe = '') {
+    fecharModal();
+    const wrap = document.createElement('div');
+    wrap.id = 'gr-modal';
+    wrap.className = 'gr-modal';
+    wrap.innerHTML = `
+        <div class="gr-modal__fundo" data-acao="fechar-modal"></div>
+        <div class="gr-modal__caixa ${classe}">
+            <button type="button" class="gr-modal__fechar" data-acao="fechar-modal" title="Fechar (Esc)"><i class="fas fa-times"></i></button>
+            ${html}
+        </div>`;
+    wrap.addEventListener('click', tratarClique);
+    wrap.addEventListener('input', tratarInput);
+    document.body.appendChild(wrap);
+    document.addEventListener('keydown', fecharComEsc);
+    return wrap;
+}
+
+function fecharModal() {
+    document.getElementById('gr-modal')?.remove();
+    document.removeEventListener('keydown', fecharComEsc);
+}
+
+function fecharComEsc(e) {
+    if (e.key === 'Escape') fecharModal();
+}
+
+// ---------------------------------------------------------------------------------
+// Vínculos (popover de busca)
+// ---------------------------------------------------------------------------------
+async function renderListaVinculo() {
+    const lista = document.getElementById('gr-vinc-lista');
+    if (!lista) return;
+    const { tipo, busca, idNota } = historiasState.vinculo;
+    const def = VINCULOS[tipo];
+    const cap = capAtivo();
+    const nota = cap?.notas.find(n => n.idNota === idNota);
+    if (!def || !nota) return;
+
+    lista.innerHTML = `<div class="gr-vazio"><i class="fas fa-spinner fa-spin"></i></div>`;
+    let itens = await Promise.resolve(def.fonte());
+    if (historiasState.vinculo.tipo !== tipo) return;
+
+    const termo = (busca || '').trim().toLowerCase();
+    itens = itens
+        .map(x => ({ id: x.id, nome: def.nome(x) || '', img: def.img ? (def.img(x) || '') : '' }))
+        .filter(x => x.id && (!termo || x.nome.toLowerCase().includes(termo)))
+        .sort((a, b) => a.nome.localeCompare(b.nome))
+        .slice(0, 80);
+
+    if (!itens.length) {
+        lista.innerHTML = `<div class="gr-vazio">Nada encontrado${termo ? ` para “${escapeHTML(termo)}”` : ''}.</div>`;
+        return;
+    }
+    const ja = new Set((nota.vinculos.lista || []).filter(v => v.tipo === tipo).map(v => v.id));
+    lista.innerHTML = itens.map(x => `
+        <button type="button" class="gr-vinc__item ${ja.has(x.id) ? 'gr-vinc__item--on' : ''}" data-acao="vinc-add" data-tipo="${tipo}" data-id="${escapeHTML(x.id)}" data-nome="${escapeHTML(x.nome)}">
+            ${x.img ? `<img src="${escapeHTML(x.img)}" alt="" loading="lazy">` : `<i class="fas ${def.icone}"></i>`}
+            <span>${escapeHTML(x.nome || 'Sem nome')}</span>
+            <i class="fas ${ja.has(x.id) ? 'fa-check' : 'fa-plus'} gr-vinc__marca"></i>
+        </button>`).join('');
+}
+
+// ---------------------------------------------------------------------------------
+// API global (o HTML gerado usa data-acao; estes nomes são mantidos por compatibilidade)
+// ---------------------------------------------------------------------------------
 window.criarHistorias = {
 
     sincronizar: async function () {
-        const uidMestre = globalState.userId || (globalState.currentUser && globalState.currentUser.uid);
-        if (!uidMestre) return alert("Usuário não identificado.");
-
-        const btn = document.getElementById('btn-sync-historias');
-        btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Puxando Pergaminhos...`;
-        btn.disabled = true;
-
-        try {
-            let q;
-            // Admin vê todas as campanhas cadastradas, Mestre vê apenas as suas
-            if (globalState.isAdmin || globalState.userRole === 'admin') {
-                q = query(collection(db, COLLECTION_HISTORIAS));
-            } else {
-                q = query(collection(db, COLLECTION_HISTORIAS), where("idMestre", "==", uidMestre));
-            }
-
-            const snap = await getDocs(q);
-
-            historiasState.campanhas = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            historiasState.sincronizado = true;
-
-            document.getElementById('historias-sync-screen').classList.replace('flex', 'hidden');
-            document.getElementById('historias-workspace').classList.replace('hidden', 'flex');
-
-            this.atualizarSelectCampanhas();
-        } catch (e) {
-            console.error("Erro no Sync Historias:", e);
-            alert("Erro ao buscar as campanhas do servidor.");
-            btn.innerHTML = `<i class="fas fa-cloud-download-alt mr-2"></i> Sincronizar Minhas Campanhas`;
-            btn.disabled = false;
-        }
+        historiasState.carregado = false;
+        await carregarCampanhas();
+        renderTudo();
     },
 
-    atualizarSelectCampanhas: function () {
-        const sel = document.getElementById('select-campanha-ativa');
-        if (!sel) return;
-        sel.innerHTML = '<option value="">-- Selecione a Campanha --</option>';
-        historiasState.campanhas.forEach(c => {
-            sel.add(new Option(c.nomeCampanha, c.id));
-        });
+    atualizarSelectCampanhas: function () { renderEstante(); },
+
+    novaCampanha: function () {
+        abrirModal(`
+            <h3 class="gr-modal__titulo"><i class="fas fa-book"></i> Nova campanha</h3>
+            <label class="gr-rotulo" for="gr-nova-nome">Nome</label>
+            <input id="gr-nova-nome" type="text" class="gr-input gr-input--modal" placeholder="Ex.: A Queda de Ravena" maxlength="80" autofocus>
+            <label class="gr-rotulo" for="gr-nova-sinopse">Sinopse (opcional)</label>
+            <textarea id="gr-nova-sinopse" class="gr-input gr-input--modal" rows="3" placeholder="Em uma frase, do que trata esta história?"></textarea>
+            <span class="gr-rotulo">Cor da capa</span>
+            <div class="gr-cores gr-cores--grande">
+                ${CORES_CAPA.map((c, i) => `<button type="button" class="gr-cor ${i === 0 ? 'gr-cor--on' : ''}" data-acao="escolher-cor-nova" data-cor="${c}" style="--gr-cor:${c}"></button>`).join('')}
+            </div>
+            <div class="gr-modal__acoes">
+                <button type="button" class="gr-btn" data-acao="fechar-modal">Cancelar</button>
+                <button type="button" class="gr-btn gr-btn--primario" data-acao="confirmar-nova-campanha"><i class="fas fa-feather-alt"></i> Criar</button>
+            </div>
+        `, 'gr-modal__caixa--pequena');
+        const inp = document.getElementById('gr-nova-nome');
+        inp?.focus();
+        inp?.addEventListener('keydown', ev => { if (ev.key === 'Enter') window.criarHistorias.confirmarNovaCampanha(); });
     },
 
-    novaCampanha: async function () {
-        const nome = prompt("Nome da Nova Campanha / Gaveta:");
-        if (!nome || !nome.trim()) return;
+    confirmarNovaCampanha: async function () {
+        const nome = (document.getElementById('gr-nova-nome')?.value || '').trim();
+        if (!nome) { document.getElementById('gr-nova-nome')?.focus(); return; }
+        const sinopse = (document.getElementById('gr-nova-sinopse')?.value || '').trim();
+        const cor = corValida(document.querySelector('#gr-modal .gr-cor--on')?.dataset.cor);
+        const uid = uidAtual();
+        if (!uid) return alert('Usuário não identificado.');
 
-        const uidMestre = globalState.userId || globalState.currentUser.uid;
-        const nova = {
-            idMestre: uidMestre,
-            nomeCampanha: nome.trim(),
+        const nova = normalizarCampanha({
+            idMestre: uid,
+            nomeCampanha: nome,
+            sinopse,
+            cor,
+            isPublic: false,
             dataCriacao: serverTimestamp(),
-            capitulos: [
-                { idCapitulo: "cap_" + Date.now(), titulo: "Anotações Gerais", notas: [], conexoes: [] }
-            ]
-        };
-
+            capitulos: [{ idCapitulo: novoId('cap'), titulo: 'Capítulo 1', notas: [], conexoes: [] }]
+        });
         try {
-            const docRef = doc(collection(db, COLLECTION_HISTORIAS));
-            await setDoc(docRef, nova);
-            nova.id = docRef.id;
+            const ref = doc(collection(db, COLLECTION_HISTORIAS));
+            const { id, ...dados } = nova;
+            await setDoc(ref, dados);
+            nova.id = ref.id;
             historiasState.campanhas.push(nova);
-            this.atualizarSelectCampanhas();
-            document.getElementById('select-campanha-ativa').value = nova.id;
+            fecharModal();
             this.selecionarCampanha(nova.id);
+            this.selecionarCapitulo(nova.capitulos[0].idCapitulo);
         } catch (e) {
-            console.error(e); alert("Erro ao criar campanha.");
+            console.error('[Histórias] Erro ao criar campanha', e);
+            alert('Erro ao criar campanha.');
         }
     },
 
     selecionarCampanha: function (idCampanha) {
-        historiasState.idCampanhaAtiva = idCampanha;
-        historiasState.idCapituloAtivo = null;
-        this.limparMural();
+        historiasState.idCampanhaAtiva = idCampanha || null;
+        const camp = campAtiva();
+        historiasState.idCapituloAtivo = camp && camp.capitulos.length ? camp.capitulos[0].idCapitulo : null;
+        historiasState.modoLeitura = false;
+        this.mostrarWorkspace();
+        renderTudo();
+    },
 
-        const btnNovoCap = document.getElementById("btn-novo-capitulo");
-        const listaCaps = document.getElementById("lista-capitulos-container");
-
-        // Controle de Visibilidade Pública da Campanha Ativa
-        let containerVisibilidade = document.getElementById("controle-visibilidade-campanha");
-        if (!containerVisibilidade) {
-            containerVisibilidade = document.createElement("div");
-            containerVisibilidade.id = "controle-visibilidade-campanha";
-            containerVisibilidade.className = "p-2 bg-slate-950 border-b border-slate-700 shrink-0 text-center";
-            listaCaps.parentNode.insertBefore(containerVisibilidade, listaCaps);
+    excluirCampanha: async function () {
+        const camp = campAtiva();
+        if (!camp) return;
+        if (!confirm(`Excluir a campanha "${camp.nomeCampanha}" com todos os capítulos? Isso não pode ser desfeito.`)) return;
+        try {
+            historiasState.pendentes.delete(camp.id);
+            clearTimeout(historiasState.timers.get(camp.id));
+            await deleteDoc(doc(db, COLLECTION_HISTORIAS, camp.id));
+            historiasState.campanhas = historiasState.campanhas.filter(c => c.id !== camp.id);
+            historiasState.idCampanhaAtiva = null;
+            historiasState.idCapituloAtivo = null;
+            renderTudo();
+        } catch (e) {
+            console.error('[Histórias] Erro ao excluir campanha', e);
+            alert('Não foi possível excluir a campanha.');
         }
+    },
 
-        if (!idCampanha) {
-            btnNovoCap.classList.add("hidden");
-            containerVisibilidade.innerHTML = "";
-            containerVisibilidade.classList.add("hidden");
-            listaCaps.innerHTML = '<p class="text-[10px] text-slate-500 italic text-center mt-4 px-2">Selecione uma campanha acima para gerenciar.</p>';
-            return;
-        }
+    definirCor: function (cor) {
+        const camp = campAtiva();
+        if (!camp) return;
+        camp.cor = corValida(cor);
+        agendarSalvar(camp, true);
+        renderTudo();
+    },
 
+    alternarVisibilidadeCampanha: async function (idCampanha, isPublic) {
         const camp = historiasState.campanhas.find(c => c.id === idCampanha);
-        const isPublica = camp.isPublic || false;
-
-        containerVisibilidade.classList.remove("hidden");
-        containerVisibilidade.innerHTML = `
-            <label class="flex items-center justify-center gap-2 cursor-pointer text-[10px] uppercase font-bold tracking-widest ${isPublica ? 'text-emerald-400' : 'text-slate-500'}">
-                <input type="checkbox" ${isPublica ? 'checked' : ''} onchange="window.criarHistorias.alternarVisibilidadeCampanha('${idCampanha}', this.checked)" class="accent-amber-500">
-                Compartilhar na Comunidade
-            </label>
-        `;
-
-        btnNovoCap.classList.remove("hidden");
-        this.renderizarListaCapitulos();
+        if (!camp) return;
+        camp.isPublic = !!isPublic;
+        agendarSalvar(camp, true);
+        renderEstante();
+        renderSumario();
     },
 
-    renderizarListaCapitulos: function () {
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const container = document.getElementById("lista-capitulos-container");
-        container.innerHTML = "";
-
-        if (!camp || !camp.capitulos || camp.capitulos.length === 0) return;
-
-        camp.capitulos.forEach(cap => {
-            const isActive = historiasState.idCapituloAtivo === cap.idCapitulo;
-            const classes = isActive
-                ? 'bg-amber-600/20 text-amber-400 border-amber-500/30 font-bold'
-                : 'text-slate-400 border-transparent hover:bg-slate-800 hover:text-slate-200';
-
-            container.innerHTML += `
-                <button onclick="window.criarHistorias.selecionarCapitulo('${cap.idCapitulo}')" class="w-full text-left text-[10px] px-3 py-2 rounded border transition-all flex items-center gap-2 ${classes} uppercase tracking-widest truncate">
-                    <i class="fas ${isActive ? 'fa-folder-open' : 'fa-folder'} shrink-0"></i> 
-                    <span class="truncate">${escapeHTML(cap.titulo)}</span>
-                </button>
-            `;
-        });
-    },
-
-    novoCapitulo: async function () {
-        if (!historiasState.idCampanhaAtiva) return;
-        const titulo = prompt("Nome do Capítulo / Sessão:");
-        if (!titulo || !titulo.trim()) return;
-
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const novoCap = {
-            idCapitulo: "cap_" + Date.now(),
-            titulo: titulo.trim(),
-            notas: [],
-            conexoes: []
-        };
-
-        camp.capitulos.push(novoCap);
-        await this.salvarNoFirebase(camp);
-        this.renderizarListaCapitulos();
-        this.selecionarCapitulo(novoCap.idCapitulo);
+    novoCapitulo: function () {
+        const camp = campAtiva();
+        if (!camp) return;
+        const novo = { idCapitulo: novoId('cap'), titulo: `Capítulo ${camp.capitulos.length + 1}`, notas: [], conexoes: [] };
+        camp.capitulos.push(novo);
+        agendarSalvar(camp, true);
+        this.selecionarCapitulo(novo.idCapitulo);
+        setTimeout(() => document.querySelector('#gr-pagina [data-campo="cap-titulo"]')?.select(), 50);
     },
 
     selecionarCapitulo: function (idCapitulo) {
         historiasState.idCapituloAtivo = idCapitulo;
-        this.renderizarListaCapitulos();
-
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === idCapitulo);
-
-        document.getElementById("txt-capitulo-titulo-atual").innerHTML = `<span class="text-amber-500 mr-2">${escapeHTML(camp.nomeCampanha)}</span> > <span class="ml-2">${escapeHTML(cap.titulo)}</span>`;
-        document.getElementById("mural-toolbar-actions").classList.remove("hidden");
-        document.getElementById("mural-toolbar-actions").classList.add("flex");
-
-        this.renderizarMural();
+        renderSumario();
+        renderPagina();
+        const pagina = document.getElementById('gr-pagina');
+        if (pagina) pagina.scrollTop = 0;
     },
 
-    renderizarMural: function () {
-        const grid = document.getElementById("mural-notes-grid");
-        grid.innerHTML = "";
-
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-
-        cap.notas.forEach(nota => {
-            const isDialogo = nota.tipo === 'dialogo';
-            const corBorda = isDialogo ? 'border-sky-500' : 'border-amber-500';
-            const icon = isDialogo ? 'fa-comment-alt text-sky-400' : 'fa-sticky-note text-amber-400';
-
-            const card = document.createElement('div');
-            card.id = `mural-card-${nota.idNota}`;
-            card.className = `mural-note-card rounded-lg border border-slate-700 bg-slate-900 shadow-xl flex flex-col absolute border-t-4 ${corBorda}`;
-            card.style.left = `${nota.posicao?.x || 100}px`;
-            card.style.top = `${nota.posicao?.y || 100}px`;
-
-            card.innerHTML = `
-                <div class="drag-handle bg-slate-950/50 border-b border-slate-700 p-2 flex items-center justify-between shrink-0" onmousedown="window.criarHistorias.startDrag(event, '${nota.idNota}')">
-                    <div class="flex items-center gap-2 flex-grow overflow-hidden">
-                        <i class="fas ${icon} text-[10px]"></i>
-                        <input type="text" value="${escapeHTML(nota.titulo || '')}" onchange="window.criarHistorias.atualizarNota('${nota.idNota}', 'titulo', this.value)" class="bg-transparent font-bold text-[10px] uppercase tracking-widest text-slate-200 outline-none w-full focus:border-b focus:border-slate-500 truncate" placeholder="Título..."/>
-                    </div>
-                    <div class="flex items-center gap-1.5 ml-2 shrink-0">
-                        <button onclick="window.criarHistorias.abrirFocoNota('${nota.idNota}')" class="text-slate-400 hover:text-sky-400 transition-colors" title="Modo Foco (Expandir)"><i class="fas fa-expand text-[10px]"></i></button>
-                        <button onclick="window.criarHistorias.conectarNota('${nota.idNota}')" class="text-slate-500 hover:text-emerald-400 transition-colors" title="Criar Conexão"><i class="fas fa-link text-[10px]"></i></button>
-                        <button onclick="window.criarHistorias.apagarNota('${nota.idNota}')" class="text-slate-600 hover:text-red-500 transition-colors" title="Apagar"><i class="fas fa-trash text-[10px]"></i></button>
-                    </div>
-                </div>
-                <div class="flex-grow p-2 pb-0 flex flex-col">
-                    <textarea onchange="window.criarHistorias.atualizarNota('${nota.idNota}', 'conteudo', this.value)" class="bg-transparent text-[11px] text-slate-300 resize-y outline-none flex-grow custom-scroll min-h-[60px] max-h-[300px] placeholder-slate-600" placeholder="Anotações...">${escapeHTML(nota.conteudo || '')}</textarea>
-                </div>
-                <div class="p-1.5 border-t border-slate-800 bg-slate-950/80 rounded-b-lg flex justify-between gap-1 shrink-0">
-                    <select onchange="window.criarHistorias.atualizarNota('${nota.idNota}', 'npc', this.value)" class="sel-npc bg-transparent text-[9px] text-slate-400 font-bold uppercase outline-none w-1/2 overflow-hidden text-ellipsis border-r border-slate-800"><option value="">+ NPC</option></select>
-                    <select onchange="window.criarHistorias.atualizarNota('${nota.idNota}', 'monstro', this.value)" class="sel-mob bg-transparent text-[9px] text-slate-400 font-bold uppercase outline-none w-1/2 overflow-hidden text-ellipsis pl-1"><option value="">+ BESTIÁRIO</option></select>
-                </div>
-            `;
-
-            grid.appendChild(card);
-
-            // Popula os Selects com os caches globais do sistema de forma segura contra undefined
-            const selNpc = card.querySelector('.sel-npc');
-            const selMob = card.querySelector('.sel-mob');
-
-            if (globalState.cache.npcs) {
-                Array.from(globalState.cache.npcs.values())
-                    .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
-                    .forEach(n => {
-                        const opt = new Option(n.nome || 'NPC Sem Nome', n.id);
-                        if (nota.vinculos?.npc === n.id) opt.selected = true;
-                        selNpc.add(opt);
-                    });
-            }
-            if (globalState.cache.mobs) {
-                Array.from(globalState.cache.mobs.values())
-                    .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''))
-                    .forEach(m => {
-                        const opt = new Option(m.nome || 'Monstro Sem Nome', m.id);
-                        if (nota.vinculos?.monstro === m.id) opt.selected = true;
-                        selMob.add(opt);
-                    });
-            }
-        });
-
-        this.renderizarLinhas();
+    moverCapitulo: function (dir) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap) return;
+        const i = camp.capitulos.indexOf(cap);
+        const j = i + dir;
+        if (j < 0 || j >= camp.capitulos.length) return;
+        [camp.capitulos[i], camp.capitulos[j]] = [camp.capitulos[j], camp.capitulos[i]];
+        agendarSalvar(camp, true);
+        renderSumario();
+        renderPagina();
     },
 
-    adicionarNota: async function (tipo) {
-        if (!historiasState.idCapituloAtivo) return;
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-        const scrollBox = document.getElementById("mural-canvas-container");
-
-        cap.notas.push({
-            idNota: "nota_" + Date.now(),
-            tipo: tipo,
-            titulo: tipo === "dialogo" ? "Interação" : "Nota",
-            conteudo: "",
-            posicao: { x: scrollBox.scrollLeft + 100, y: scrollBox.scrollTop + 100 },
-            vinculos: { npc: "", monstro: "" }
-        });
-
-        this.renderizarMural();
-        await this.salvarNoFirebase(camp);
+    excluirCapitulo: function () {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap) return;
+        const aviso = cap.notas.length ? ` e suas ${cap.notas.length} cena(s)` : '';
+        if (!confirm(`Excluir o capítulo "${cap.titulo}"${aviso}?`)) return;
+        camp.capitulos = camp.capitulos.filter(c => c !== cap);
+        historiasState.idCapituloAtivo = camp.capitulos[0]?.idCapitulo || null;
+        agendarSalvar(camp, true);
+        renderTudo();
     },
 
-    atualizarNota: async function (idNota, campo, valor) {
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
+    alternarLeitura: function () {
+        historiasState.modoLeitura = !historiasState.modoLeitura;
+        renderPagina();
+    },
+
+    adicionarNota: function (tipo) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap) return;
+        const t = TIPOS[tipo] ? tipo : 'post-it';
+        const nota = { idNota: novoId('nota'), tipo: t, titulo: '', conteudo: '', vinculos: { npc: '', monstro: '', lista: [] } };
+        cap.notas.push(nota);
+        agendarSalvar(camp, true);
+        renderSumario();
+        renderPagina();
+        const el = document.getElementById(`gr-cena-${nota.idNota}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.querySelector('[data-campo="nota-titulo"]')?.focus();
+    },
+
+    atualizarNota: function (idNota, campo, valor) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        const nota = cap?.notas.find(n => n.idNota === idNota);
+        if (!camp || !nota) return;
+        if (campo === 'npc' || campo === 'monstro') {
+            nota.vinculos.lista = nota.vinculos.lista.filter(v => v.tipo !== campo);
+            if (valor) nota.vinculos.lista.push({ tipo: campo, id: valor, nome: nomeDoVinculo(campo, valor) });
+            sincronizarVinculosLegados(nota);
+        } else {
+            nota[campo] = valor;
+        }
+        agendarSalvar(camp);
+    },
+
+    moverNota: function (idNota, dir) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap) return;
+        const i = cap.notas.findIndex(n => n.idNota === idNota);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= cap.notas.length) return;
+        [cap.notas[i], cap.notas[j]] = [cap.notas[j], cap.notas[i]];
+        agendarSalvar(camp, true);
+        renderSumario();
+        renderPagina();
+        document.getElementById(`gr-cena-${idNota}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    },
+
+    apagarNota: function (idNota) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap) return;
         const nota = cap.notas.find(n => n.idNota === idNota);
-
-        if (!nota.vinculos) nota.vinculos = {};
-
-        if (campo === 'npc') nota.vinculos.npc = valor;
-        else if (campo === 'monstro') nota.vinculos.monstro = valor;
-        else nota[campo] = valor;
-
-        await this.salvarNoFirebase(camp);
-    },
-
-    apagarNota: async function (idNota) {
-        if (!confirm("Deletar nota?")) return;
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-
+        if (!nota) return;
+        if ((nota.conteudo || '').trim() && !confirm(`Excluir a cena "${nota.titulo || 'sem título'}"?`)) return;
         cap.notas = cap.notas.filter(n => n.idNota !== idNota);
         cap.conexoes = cap.conexoes.filter(c => c.origem !== idNota && c.destino !== idNota);
-
-        this.renderizarMural();
-        await this.salvarNoFirebase(camp);
+        agendarSalvar(camp, true);
+        renderSumario();
+        renderPagina();
     },
 
-    limparMural: function () {
-        document.getElementById("txt-capitulo-titulo-atual").innerHTML = "Área de Trabalho Vazia";
-        document.getElementById("mural-toolbar-actions").classList.replace("flex", "hidden");
-        document.getElementById("mural-notes-grid").innerHTML = "";
-        document.getElementById("mural-svg-connections").innerHTML = "";
+    irParaCena: function (idNota) {
+        const el = document.getElementById(`gr-cena-${idNota}`);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.classList.add('gr-cena--destaque');
+        setTimeout(() => el.classList.remove('gr-cena--destaque'), 1200);
     },
 
-    // --- ARRASTE NATIVO ---
-    startDrag: function (e, idNota) {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+    abrirFocoNota: function (idNota) { this.irParaCena(idNota); },
 
-        const card = document.getElementById(`mural-card-${idNota}`);
-        historiasState.draggingCard = { idNota, card };
-
-        // Coordenadas relativas onde o click ocorreu no card
-        const rect = card.getBoundingClientRect();
-        historiasState.dragOffsetX = e.clientX - rect.left;
-        historiasState.dragOffsetY = e.clientY - rect.top;
-
-        document.onmousemove = window.criarHistorias.doDrag;
-        document.onmouseup = window.criarHistorias.stopDrag;
-    },
-
-    doDrag: function (e) {
-        if (!historiasState.draggingCard) return;
-        const { card } = historiasState.draggingCard;
-        const container = document.getElementById("mural-canvas-container");
-        const boxRect = container.getBoundingClientRect();
-
-        let x = e.clientX - boxRect.left - historiasState.dragOffsetX + container.scrollLeft;
-        let y = e.clientY - boxRect.top - historiasState.dragOffsetY + container.scrollTop;
-
-        if (x < 10) x = 10;
-        if (y < 10) y = 10;
-
-        card.style.left = `${x}px`;
-        card.style.top = `${y}px`;
-
-        window.criarHistorias.renderizarLinhas();
-    },
-
-    stopDrag: async function () {
-        if (!historiasState.draggingCard) return;
-        const { idNota, card } = historiasState.draggingCard;
-
-        document.onmousemove = null;
-        document.onmouseup = null;
-        historiasState.draggingCard = null;
-
-        const x = parseInt(card.style.left);
-        const y = parseInt(card.style.top);
-
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-        const nota = cap.notas.find(n => n.idNota === idNota);
-
-        nota.posicao = { x, y };
-        await window.criarHistorias.salvarNoFirebase(camp);
-    },
-
-    // --- LINHAS E CONEXÕES SVG ---
-    alternarModoConexao: function () {
-        historiasState.modoConexao = !historiasState.modoConexao;
-        const btn = document.getElementById('btn-toggle-conexao');
-        if (historiasState.modoConexao) {
-            btn.classList.replace('bg-slate-800', 'bg-amber-600');
-            btn.classList.replace('text-slate-400', 'text-black');
-            historiasState.notaOrigemId = null;
-        } else {
-            btn.classList.replace('bg-amber-600', 'bg-slate-800');
-            btn.classList.replace('text-black', 'text-slate-400');
-            this.limparDestaqueOrigem();
-        }
-    },
-
-    conectarNota: function (idNota) {
-        if (!historiasState.modoConexao) this.alternarModoConexao();
-
-        if (!historiasState.notaOrigemId) {
-            historiasState.notaOrigemId = idNota;
-            document.getElementById(`mural-card-${idNota}`).classList.add('modo-vinculo-origem');
-        } else {
-            if (historiasState.notaOrigemId === idNota) {
-                this.limparDestaqueOrigem();
-                return;
-            }
-
-            const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-            const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-
-            const jaExiste = cap.conexoes.some(con => con.origem === historiasState.notaOrigemId && con.destino === idNota);
-            if (!jaExiste) {
-                cap.conexoes.push({ idConexao: "con_" + Date.now(), origem: historiasState.notaOrigemId, destino: idNota });
-                this.salvarNoFirebase(camp);
-            }
-
-            this.limparDestaqueOrigem();
-            this.renderizarLinhas();
-        }
-    },
-
-    limparDestaqueOrigem: function () {
-        if (historiasState.notaOrigemId) {
-            const el = document.getElementById(`mural-card-${historiasState.notaOrigemId}`);
-            if (el) el.classList.remove('modo-vinculo-origem');
-        }
-        historiasState.notaOrigemId = null;
-    },
-
-    renderizarLinhas: function () {
-        const svg = document.getElementById("mural-svg-connections");
-        if (!svg || !historiasState.idCapituloAtivo) return;
-
-        svg.innerHTML = "";
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-
-        if (!cap || !cap.conexoes) return;
-
-        cap.conexoes.forEach(con => {
-            const cO = document.getElementById(`mural-card-${con.origem}`);
-            const cD = document.getElementById(`mural-card-${con.destino}`);
-
-            if (cO && cD) {
-                const x1 = cO.offsetLeft + (cO.offsetWidth / 2);
-                const y1 = cO.offsetTop + (cO.offsetHeight / 2);
-                const x2 = cD.offsetLeft + (cD.offsetWidth / 2);
-                const y2 = cD.offsetTop + (cD.offsetHeight / 2);
-
-                const dx = Math.abs(x2 - x1) * 0.4;
-                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-                path.setAttribute("d", `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
-                path.setAttribute("stroke", "#f59e0b"); // amber-500
-                path.setAttribute("stroke-width", "2");
-                path.setAttribute("fill", "none");
-                svg.appendChild(path);
-            }
-        });
-    },
-
-    salvarNoFirebase: async function (camp) {
-        try {
-            await setDoc(doc(db, COLLECTION_HISTORIAS, camp.id), { capitulos: camp.capitulos }, { merge: true });
-        } catch (e) {
-            console.error("Erro DB Historias:", e);
-        }
-    },
-
-    // --- MODO FOCO (LEITURA E ESCRITA EXPANDIDA) ---
-    abrirFocoNota: function (idNota) {
-        const camp = historiasState.campanhas.find(c => c.id === historiasState.idCampanhaAtiva);
-        const cap = camp.capitulos.find(c => c.idCapitulo === historiasState.idCapituloAtivo);
-        const nota = cap.notas.find(n => n.idNota === idNota);
-
+    // --- Vínculos ---
+    abrirVinculo: function (idNota) {
+        const cap = capAtivo();
+        const nota = cap?.notas.find(n => n.idNota === idNota);
         if (!nota) return;
-
-        // Se já houver um modal aberto, remove para não duplicar
-        const existing = document.getElementById('modal-foco-nota');
-        if (existing) existing.remove();
-
-        const isDialogo = nota.tipo === 'dialogo';
-        const corTema = isDialogo ? 'text-sky-400' : 'text-amber-400';
-        const borderTema = isDialogo ? 'border-sky-500/50' : 'border-amber-500/50';
-
-        const modalHTML = `
-            <div id="modal-foco-nota" class="fixed inset-0 bg-black/90 flex items-center justify-center z-[100] animate-fade-in p-4 md:p-10">
-                <div class="bg-slate-900 border ${borderTema} rounded-2xl shadow-[0_0_40px_rgba(0,0,0,0.8)] w-full max-w-5xl flex flex-col h-[85vh]">
-                    
-                    <div class="flex justify-between items-center p-5 border-b border-slate-700 bg-slate-950/80 rounded-t-2xl shrink-0">
-                        <div class="flex-grow flex items-center gap-4">
-                            <i class="fas ${isDialogo ? 'fa-comment-alt' : 'fa-sticky-note'} ${corTema} text-2xl drop-shadow-md"></i>
-                            <input type="text" value="${escapeHTML(nota.titulo || '')}" 
-                                onchange="
-                                    window.criarHistorias.atualizarNota('${idNota}', 'titulo', this.value); 
-                                    document.getElementById('mural-card-${idNota}').querySelector('input').value = this.value;
-                                " 
-                                class="bg-transparent font-cinzel font-bold text-xl md:text-3xl tracking-widest text-slate-100 outline-none w-full focus:border-b focus:border-slate-500 transition-colors" 
-                                placeholder="Título da Anotação..."/>
-                        </div>
-                        <button onclick="document.getElementById('modal-foco-nota').remove()" class="text-slate-500 hover:text-red-500 transition-colors text-3xl ml-6">
-                            <i class="fas fa-times"></i>
-                        </button>
-                    </div>
-                    
-                    <div class="flex-grow p-6 md:p-10 flex flex-col min-h-0 bg-[#0a0f18]">
-                        <textarea 
-                            onchange="
-                                window.criarHistorias.atualizarNota('${idNota}', 'conteudo', this.value); 
-                                document.getElementById('mural-card-${idNota}').querySelector('textarea').value = this.value;
-                            " 
-                            class="w-full h-full bg-transparent text-base md:text-lg text-slate-300 resize-none outline-none custom-scroll placeholder-slate-600 leading-relaxed font-medium" 
-                            placeholder="Escreva a lore, acontecimentos ou o discurso do NPC aqui...">${escapeHTML(nota.conteudo || '')}</textarea>
-                    </div>
-
-                    <div class="p-4 border-t border-slate-800 bg-slate-950/80 rounded-b-2xl flex items-center justify-between shrink-0">
-                        <span class="text-[11px] text-slate-500 uppercase tracking-widest font-bold">
-                            <i class="fas fa-save mr-2 ${corTema}"></i> Salvo automaticamente ao digitar
-                        </span>
-                        <button onclick="document.getElementById('modal-foco-nota').remove()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 px-6 py-2 rounded-lg font-bold text-xs uppercase tracking-widest transition-colors shadow-lg">
-                            Concluir Leitura
-                        </button>
-                    </div>
-                </div>
+        historiasState.vinculo = { idNota, tipo: historiasState.vinculo.tipo || 'npc', busca: '' };
+        abrirModal(`
+            <h3 class="gr-modal__titulo"><i class="fas fa-link"></i> Vincular à cena <em>${escapeHTML(nota.titulo || (TIPOS[nota.tipo] || TIPOS['post-it']).rotulo)}</em></h3>
+            <div id="gr-vinc-abas" class="gr-vinc__abas">
+                ${Object.entries(VINCULOS).map(([k, v]) => `<button type="button" class="gr-tab gr-tab--mini ${k === historiasState.vinculo.tipo ? 'gr-tab--ativa' : ''}" data-acao="vinc-tab" data-tipo="${k}"><i class="fas ${v.icone}"></i> ${v.rotulo}</button>`).join('')}
             </div>
-        `;
-
-        document.body.insertAdjacentHTML('beforeend', modalHTML);
+            <input id="gr-vinc-busca" type="search" class="gr-input gr-input--modal" data-campo="vinc-busca" placeholder="Buscar pelo nome…" autocomplete="off">
+            <div id="gr-vinc-lista" class="gr-vinc__lista custom-scroll"></div>
+            <p class="gr-modal__dica">Clique para adicionar ou remover. Você pode vincular vários de cada tipo.</p>
+        `, 'gr-modal__caixa--vinculo');
+        document.getElementById('gr-vinc-busca')?.focus();
+        renderListaVinculo();
     },
 
-    alternarVisibilidadeCampanha: async function (idCampanha, isPublic) {
-        try {
-            const camp = historiasState.campanhas.find(c => c.id === idCampanha);
-            if (camp) {
-                camp.isPublic = isPublic;
-                // Atualiza o documento principal no Firebase
-                await setDoc(doc(db, COLLECTION_HISTORIAS, idCampanha), { isPublic: isPublic }, { merge: true });
-
-                const label = document.querySelector("#controle-visibilidade-campanha label");
-                if (isPublic) {
-                    label.classList.replace('text-slate-500', 'text-emerald-400');
-                } else {
-                    label.classList.replace('text-emerald-400', 'text-slate-500');
-                }
-            }
-        } catch (error) {
-            console.error("Erro ao alterar visibilidade:", error);
-            alert("Não foi possível atualizar a visibilidade.");
-        }
+    trocarAbaVinculo: function (tipo) {
+        if (!VINCULOS[tipo]) return;
+        historiasState.vinculo.tipo = tipo;
+        document.querySelectorAll('#gr-vinc-abas .gr-tab').forEach(b => b.classList.toggle('gr-tab--ativa', b.dataset.tipo === tipo));
+        renderListaVinculo();
     },
 
+    adicionarVinculo: function (tipo, id, nome) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        const nota = cap?.notas.find(n => n.idNota === historiasState.vinculo.idNota);
+        if (!camp || !nota || !VINCULOS[tipo] || !id) return;
+        const existe = nota.vinculos.lista.findIndex(v => v.tipo === tipo && v.id === id);
+        if (existe >= 0) nota.vinculos.lista.splice(existe, 1);
+        else nota.vinculos.lista.push({ tipo, id, nome: nome || nomeDoVinculo(tipo, id) });
+        sincronizarVinculosLegados(nota);
+        agendarSalvar(camp, true);
+        renderPagina();
+        renderListaVinculo();
+    },
+
+    removerVinculo: function (idNota, tipo, id) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        const nota = cap?.notas.find(n => n.idNota === idNota);
+        if (!camp || !nota) return;
+        nota.vinculos.lista = nota.vinculos.lista.filter(v => !(v.tipo === tipo && v.id === id));
+        sincronizarVinculosLegados(nota);
+        agendarSalvar(camp, true);
+        renderPagina();
+    },
+
+    removerLigacao: function (idConexao) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap) return;
+        cap.conexoes = cap.conexoes.filter(c => c.idConexao !== idConexao);
+        agendarSalvar(camp, true);
+        renderPagina();
+    },
+
+    // --- Abas superiores ---
     mostrarWorkspace: function () {
-        document.getElementById('historias-workspace').classList.remove('hidden');
-        document.getElementById('historias-workspace').classList.add('flex');
-        document.getElementById('historias-comunidade').classList.add('hidden');
-        document.getElementById('historias-comunidade').classList.remove('flex');
-
-        document.getElementById('tab-minhas-historias').className = "bg-amber-600/20 border border-amber-500 text-amber-500 px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all";
-        document.getElementById('tab-comunidade').className = "bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all hover:bg-slate-700";
+        document.getElementById('gr-workspace')?.classList.remove('hidden');
+        document.getElementById('gr-comunidade')?.classList.add('hidden');
+        document.querySelectorAll('.gr-topo__acoes .gr-tab').forEach(b => b.classList.toggle('gr-tab--ativa', b.dataset.acao === 'ver-estante'));
     },
 
     abrirComunidade: async function () {
-        document.getElementById('historias-workspace').classList.add('hidden');
-        document.getElementById('historias-workspace').classList.remove('flex');
-        document.getElementById('historias-comunidade').classList.remove('hidden');
-        document.getElementById('historias-comunidade').classList.add('flex');
+        document.getElementById('gr-workspace')?.classList.add('hidden');
+        const area = document.getElementById('gr-comunidade');
+        if (!area) return;
+        area.classList.remove('hidden');
+        document.querySelectorAll('.gr-topo__acoes .gr-tab').forEach(b => b.classList.toggle('gr-tab--ativa', b.dataset.acao === 'ver-comunidade'));
 
-        document.getElementById('tab-comunidade').className = "bg-amber-600/20 border border-amber-500 text-amber-500 px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all";
-        document.getElementById('tab-minhas-historias').className = "bg-slate-800 border border-slate-600 text-slate-400 px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all hover:bg-slate-700";
-
-        const grid = document.getElementById("lista-comunidade-grid");
-        grid.innerHTML = `<div class="col-span-full text-center text-slate-400 py-10"><i class="fas fa-spinner fa-spin text-3xl mb-4 text-amber-500"></i><p>Buscando pergaminhos na biblioteca central...</p></div>`;
-
+        area.innerHTML = `<div class="gr-vazio gr-vazio--pagina"><i class="fas fa-spinner fa-spin"></i><p>Buscando pergaminhos na biblioteca central…</p></div>`;
         try {
-            const q = query(collection(db, COLLECTION_HISTORIAS), where("isPublic", "==", true));
-            const snap = await getDocs(q);
+            const snap = await getDocs(query(collection(db, COLLECTION_HISTORIAS), where('isPublic', '==', true)));
+            const uid = uidAtual();
+            const docs = snap.docs.map(d => normalizarCampanha({ id: d.id, ...d.data() }))
+                .sort((a, b) => (a.nomeCampanha || '').localeCompare(b.nomeCampanha || ''));
+            historiasState.tabelas.__comunidade = docs;
 
-            grid.innerHTML = "";
-            const uidAtual = globalState.userId || globalState.currentUser.uid;
-
-            if (snap.empty) {
-                grid.innerHTML = `<p class="col-span-full text-center text-slate-500 italic mt-10">Nenhuma campanha foi compartilhada publicamente ainda.</p>`;
+            if (!docs.length) {
+                area.innerHTML = `<div class="gr-vazio gr-vazio--pagina"><i class="fas fa-globe"></i><h3>Biblioteca vazia</h3><p>Nenhuma campanha foi compartilhada publicamente ainda.</p></div>`;
                 return;
             }
-
-            snap.forEach(docSnap => {
-                const camp = docSnap.data();
-                const isMinha = camp.idMestre === uidAtual;
-
-                const card = document.createElement("div");
-                // Reduzimos o padding (p-3) e o arredondamento (rounded-md)
-                card.className = "bg-slate-950 border border-slate-700 rounded-md p-3 flex flex-col justify-between shadow-md hover:border-amber-500/50 transition-colors";
-
-                const totalCapitulos = camp.capitulos ? camp.capitulos.length : 0;
-                let totalNotas = 0;
-                if (camp.capitulos) {
-                    camp.capitulos.forEach(cap => totalNotas += cap.notas ? cap.notas.length : 0);
-                }
-
-                // Layout super enxuto: título em uma linha, ícones pequenos lado a lado e botão menor
-                card.innerHTML = `
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <h3 class="text-amber-500 font-cinzel text-sm font-bold uppercase tracking-widest truncate" title="${escapeHTML(camp.nomeCampanha)}">
-                                <i class="fas fa-book mr-1 text-slate-500"></i> ${escapeHTML(camp.nomeCampanha)}
-                            </h3>
-                            ${isMinha ? '<span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[8px] px-1.5 py-0.5 rounded uppercase tracking-widest shrink-0 ml-2">Sua Autoria</span>' : ''}
-                        </div>
-                        <div class="text-[10px] text-slate-400 mb-3 flex gap-4">
-                            <span title="${totalCapitulos} Capítulos"><i class="fas fa-folder-open text-amber-600/70 mr-1"></i> ${totalCapitulos} Cap</span>
-                            <span title="${totalNotas} Anotações/Eventos"><i class="fas fa-sticky-note text-sky-600/70 mr-1"></i> ${totalNotas} Notas</span>
-                        </div>
-                    </div>
-                    <button onclick="window.criarHistorias.duplicarCampanhaComunidade('${docSnap.id}')" class="w-full bg-slate-800 hover:bg-amber-600 hover:text-black border border-slate-600 hover:border-amber-500 text-slate-300 font-bold uppercase text-[9px] tracking-widest py-1.5 rounded transition-all">
-                        <i class="fas fa-copy mr-1"></i> Duplicar Campanha
-                    </button>
-                `;
-                grid.appendChild(card);
-            });
-
-            if (grid.innerHTML === "") {
-                grid.innerHTML = `<p class="col-span-full text-center text-slate-500 italic mt-10">As únicas campanhas públicas no momento são as suas próprias.</p>`;
-            }
-
-        } catch (error) {
-            console.error("Erro ao carregar comunidade:", error);
-            grid.innerHTML = `<p class="col-span-full text-center text-red-500 mt-10">Erro ao carregar a biblioteca de histórias. Detalhes no console (F12).</p>`;
+            area.innerHTML = `
+                <h2 class="gr-comunidade__titulo"><i class="fas fa-globe"></i> Acervo de campanhas públicas</h2>
+                <div class="gr-comunidade__grade">
+                    ${docs.map(c => {
+                        const nCaps = c.capitulos.length;
+                        const nCenas = c.capitulos.reduce((s, cap) => s + cap.notas.length, 0);
+                        const primeira = c.capitulos.flatMap(cap => cap.notas).find(n => (n.conteudo || '').trim());
+                        const previa = c.sinopse || (primeira ? primeira.conteudo.slice(0, 160) + (primeira.conteudo.length > 160 ? '…' : '') : 'Sem sinopse.');
+                        const quando = dataFormatada(c.atualizadoEm);
+                        return `
+                        <div class="gr-livro-card" style="--gr-cor:${corValida(c.cor)}">
+                            <div class="gr-livro-card__capa">
+                                <h3>${escapeHTML(c.nomeCampanha || 'Sem nome')}</h3>
+                                ${c.idMestre === uid ? '<span class="gr-livro-card__selo">Sua autoria</span>' : ''}
+                            </div>
+                            <p class="gr-livro-card__previa">${escapeHTML(previa)}</p>
+                            <div class="gr-livro-card__meta">${nCaps} capítulo(s) · ${nCenas} cena(s)${quando ? ' · ' + escapeHTML(quando) : ''}</div>
+                            <div class="gr-livro-card__acoes">
+                                <button type="button" class="gr-btn gr-btn--mini" data-acao="comunidade-ler" data-id="${escapeHTML(c.id)}"><i class="fas fa-glasses"></i> Ler</button>
+                                <button type="button" class="gr-btn gr-btn--mini gr-btn--primario" data-acao="comunidade-copiar" data-id="${escapeHTML(c.id)}" title="Copiar para minha estante"><i class="fas fa-copy"></i> Copiar</button>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>`;
+        } catch (e) {
+            console.error('[Histórias] Erro ao carregar comunidade', e);
+            area.innerHTML = `<div class="gr-vazio gr-vazio--pagina"><i class="fas fa-exclamation-triangle"></i><p>Erro ao carregar a biblioteca de histórias.</p></div>`;
         }
     },
 
-    duplicarCampanhaComunidade: async function (idCampanhaOriginal) {
-        const uidMestre = globalState.userId || globalState.currentUser.uid;
+    lerCampanhaComunidade: function (id) {
+        const camp = (historiasState.tabelas.__comunidade || []).find(c => c.id === id);
+        if (!camp) return;
+        const corpo = camp.capitulos.map((cap, i) => `
+            <section class="gr-folha gr-folha--leitura gr-folha--livro" style="--gr-cor:${corValida(camp.cor)}">
+                <div class="gr-folha__cabecalho">
+                    <div class="gr-folha__capinfo">
+                        <span class="gr-folha__sobre">Capítulo ${i + 1}</span>
+                        <h2 class="gr-folha__titulo">${escapeHTML(cap.titulo || 'Capítulo')}</h2>
+                    </div>
+                </div>
+                <div class="gr-folha__cenas">${cap.notas.map((n, j) => htmlCenaLeitura(n, j, cap)).join('') || '<div class="gr-vazio">Capítulo em branco.</div>'}</div>
+            </section>`).join('');
+        abrirModal(`
+            <div class="gr-livro-leitura custom-scroll" style="--gr-cor:${corValida(camp.cor)}">
+                <header class="gr-livro-leitura__capa">
+                    <h2>${escapeHTML(camp.nomeCampanha || 'Sem nome')}</h2>
+                    ${camp.sinopse ? `<p>${escapeHTML(camp.sinopse)}</p>` : ''}
+                </header>
+                ${corpo}
+            </div>
+            <div class="gr-modal__acoes gr-modal__acoes--fixa">
+                <button type="button" class="gr-btn gr-btn--primario" data-acao="comunidade-copiar" data-id="${escapeHTML(camp.id)}"><i class="fas fa-copy"></i> Copiar para minha estante</button>
+            </div>
+        `, 'gr-modal__caixa--leitura');
+    },
 
+    duplicarCampanhaComunidade: async function (idOriginal) {
+        const uid = uidAtual();
+        if (!uid) return alert('Usuário não identificado.');
         try {
-            // 1. Busca os dados originais primeiro para saber o nome antigo
-            const snap = await getDocs(query(collection(db, COLLECTION_HISTORIAS)));
-            const docOriginal = snap.docs.find(d => d.id === idCampanhaOriginal);
-            
-            if (!docOriginal) {
-                alert("Campanha original não encontrada.");
-                return;
-            }
-
-            const dadosOriginais = docOriginal.data();
-
-            // 2. Pergunta ao usuário qual será o nome da NOVA campanha, sugerindo um padrão
-            const novoNome = prompt(
-                "Deseja copiar esta campanha para sua gaveta?\n\nDigite o nome da sua nova campanha:", 
-                dadosOriginais.nomeCampanha + " (Minha Versão)"
-            );
-            
-            // Se o usuário clicar em "Cancelar" no prompt ou deixar vazio, cancela a duplicação
+            const snap = await getDoc(doc(db, COLLECTION_HISTORIAS, idOriginal));
+            if (!snap.exists()) return alert('Campanha original não encontrada.');
+            const original = snap.data();
+            const novoNome = prompt('Nome da sua cópia desta campanha:', `${original.nomeCampanha} (minha versão)`);
             if (!novoNome || !novoNome.trim()) return;
 
-            // 3. Monta o objeto de cópia com o nome escolhido
-            const novaCampanha = {
-                ...dadosOriginais,
-                idMestre: uidMestre,
-                nomeCampanha: novoNome.trim(), // Usa o nome digitado no prompt
-                isPublic: false, 
+            const copia = normalizarCampanha({
+                ...JSON.parse(JSON.stringify({ capitulos: original.capitulos || [], sinopse: original.sinopse || '', cor: original.cor })),
+                idMestre: uid,
+                nomeCampanha: novoNome.trim(),
+                isPublic: false,
                 dataCriacao: serverTimestamp()
-            };
-
-            delete novaCampanha.id;
-
-            // 4. Salva no banco de dados
-            const novaRef = doc(collection(db, COLLECTION_HISTORIAS));
-            await setDoc(novaRef, novaCampanha);
-
-            novaCampanha.id = novaRef.id;
-            
-            historiasState.campanhas.push(novaCampanha);
-            this.atualizarSelectCampanhas();
-
-            alert(`História "${novoNome.trim()}" criada com sucesso na sua gaveta!`);
-            
-            // Força a atualização e abre a campanha recém-criada
-            this.mostrarWorkspace();
-            document.getElementById('select-campanha-ativa').value = novaCampanha.id;
-            this.selecionarCampanha(novaCampanha.id);
-
-        } catch (error) {
-            console.error("Erro ao duplicar:", error);
-            alert("Ocorreu um erro ao tentar duplicar a campanha.");
+            });
+            const ref = doc(collection(db, COLLECTION_HISTORIAS));
+            const { id, ...dados } = copia;
+            await setDoc(ref, dados);
+            copia.id = ref.id;
+            historiasState.campanhas.push(copia);
+            fecharModal();
+            this.selecionarCampanha(copia.id);
+        } catch (e) {
+            console.error('[Histórias] Erro ao duplicar', e);
+            alert('Ocorreu um erro ao copiar a campanha.');
         }
     }
-
 };
+
+function sincronizarVinculosLegados(nota) {
+    nota.vinculos.npc = nota.vinculos.lista.find(v => v.tipo === 'npc')?.id || '';
+    nota.vinculos.monstro = nota.vinculos.lista.find(v => v.tipo === 'monstro')?.id || '';
+}

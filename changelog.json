@@ -1,8 +1,114 @@
 {
-  "geradoEm": "2026-12-06T16:13:49+00:00",
-  "versaoAtual": "2.1.3",
-  "totalEntradas": 5,
+  "geradoEm": "2026-12-06T16:33:23+00:00",
+  "versaoAtual": "2.2.0",
+  "totalEntradas": 6,
   "entradas": [
+    {
+      "versao": "2.2.0",
+      "data": "2026-12-06",
+      "autor": "",
+      "escopo": "**Criar Histórias virou o \"Grimório do Mestre\"**: a tela de mural com post-its arrastáveis e linhas SVG deu lugar a um layout de **livro** (estante → sumário → página), com texto corrido, salvamento automático e vínculos com NPCs, monstros, personagens, itens, locais e dungeons. Mesma tabela `historias_mestre`, sem migration: campanhas antigas abrem como estão. **MINOR**.",
+      "arquivos": [
+        "js/aoMestre/criarHistorias.js, style.css, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Estante**: campanhas como livros (cor de capa, nº de capítulos/cenas, selo de pública). Nova campanha em modal (nome, sinopse, cor) em vez de `prompt()`."
+                ],
+                [
+                  "li",
+                  "**Sumário**: capítulos numerados com as cenas do capítulo aberto; clicar numa cena rola até ela. Botões para criar, reordenar (↑↓) e excluir capítulos; nome/sinopse/cor/visibilidade da campanha editáveis ali mesmo."
+                ],
+                [
+                  "li",
+                  "**Página**: cenas em fluxo vertical, largura de leitura, fonte serifada 15–16 px, caixa de texto que cresce com o conteúdo (sem limite de 300 px nem título cortado). Tipos de cena: **Cena, Diálogo, Encontro, Local, Pista** (Diálogo mostra o retrato/nome do NPC vinculado). Reordenar e excluir por botões."
+                ],
+                [
+                  "li",
+                  "**Modo leitura** (\"Ler\"): esconde controles e mostra o capítulo como texto, com capitular e falas destacadas — útil na mesa."
+                ],
+                [
+                  "li",
+                  "**Vincular**: popover com busca e abas **NPCs · Bestiário · Personagens · Itens · Locais · Dungeons** (lê os caches/tabelas já existentes); vários vínculos por cena, exibidos como chips com imagem."
+                ],
+                [
+                  "li",
+                  "**Ligações como texto**: em vez de linhas no canvas, cada cena mostra \"→ leva a: Cena X\" (clicável) e \"vem de: …\"; cria-se por um seletor com as cenas do capítulo."
+                ],
+                [
+                  "li",
+                  "**Comunidade**: cards com capa, sinopse/prévia e botões **Ler** (livro inteiro em modal, sem copiar) e **Copiar** (usa `getDoc` do id em vez de baixar a tabela toda)."
+                ],
+                [
+                  "li",
+                  "**Salvamento automático** com debounce (~0,8 s) + ao sair do campo + `beforeunload`; indicador \"Salvando… / Salvo às HH:MM / Erro\". Carrega ao abrir a aba (sem botão \"Sincronizar\")."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Alterado",
+          "chave": "alterado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`vinculos` ganhou `lista: [{tipo,id,nome}]`; `vinculos.npc`/`monstro` continuam sendo gravados (1º de cada) por compatibilidade. `posicao` das notas antigas é preservada, mas não é mais usada. Novos campos opcionais no documento: `cor`, `sinopse`, `atualizadoEm`."
+                ],
+                [
+                  "li",
+                  "`window.criarHistorias` mantém os nomes antigos (`sincronizar`, `novaCampanha`, `selecionarCampanha`, `novoCapitulo`, `adicionarNota`, `atualizarNota`, `apagarNota`, `abrirFocoNota`, `alternarVisibilidadeCampanha`, `mostrarWorkspace`, `abrirComunidade`, `duplicarCampanhaComunidade`) e ganha os novos; o HTML gerado usa `data-acao` com delegação de eventos."
+                ],
+                [
+                  "li",
+                  "CSS: removidos `.mural-note-card`, `#mural-canvas-container`, `#mural-svg-connections` e `flowLineDash`; adicionado o bloco `gr-*` (BEM), com variante para telas ≤ 900 px."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Harness local com Firebase falso: abrir campanha legada (posicao/npc/monstro), digitar (1 gravação após o debounce), vincular monstro + local, criar ligação pelo seletor, nova cena com foco no título, nova campanha pelo modal, modo leitura, Comunidade → Ler, layout a 390 px."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Criar Histórias virou o \"Grimório do Mestre\"…"
+    },
     {
       "versao": "2.1.3",
       "data": "2026-12-06",
