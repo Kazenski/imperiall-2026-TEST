@@ -2,6 +2,20 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.3.0] — 2026-12-06
+### Escopo
+Grimório do Mestre, fase 3: **arrastar para reordenar** cenas e capítulos (mouse e toque) e **chips clicáveis** que abrem uma ficha resumida do NPC, monstro, personagem, item, local ou dungeon vinculado. **MINOR**.
+
+### Adicionado
+- Alça de arraste (⋮ + número) em cada cena da página e no número de cada capítulo do sumário; a lista rola sozinha perto das bordas; a nova ordem é salva ao soltar. Implementado com *pointer events* (`touch-action: none`), então funciona no celular. Os botões ↑↓ continuam existindo.
+- Clicar num chip de vínculo (na edição, no modo leitura ou na leitura da Comunidade) abre um modal com imagem, nome, atributos (nível/HP/MP/ATK/DEF/EVA, tipo de ser, raridade…) e textos cadastrados (descrição, história, características, curiosidades). Se o registro foi excluído do cadastro, avisa em vez de quebrar.
+
+### Arquivos tocados
+- js/aoMestre/criarHistorias.js, style.css, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local: arrastar cena 2 acima da 1 e capítulo 2 acima do 1 (pointerType `touch`), sumário e página atualizados e 2 gravações; clique no chip abre a ficha; clique pós-arraste não dispara ação.
+
 ## [v2.2.0] — 2026-12-06
 ### Escopo
 **Criar Histórias virou o "Grimório do Mestre"**: a tela de mural com post-its arrastáveis e linhas SVG deu lugar a um layout de **livro** (estante → sumário → página), com texto corrido, salvamento automático e vínculos com NPCs, monstros, personagens, itens, locais e dungeons. Mesma tabela `historias_mestre`, sem migration: campanhas antigas abrem como estão. **MINOR**.

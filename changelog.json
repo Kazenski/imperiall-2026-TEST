@@ -1,8 +1,66 @@
 {
-  "geradoEm": "2026-12-06T16:33:23+00:00",
-  "versaoAtual": "2.2.0",
-  "totalEntradas": 6,
+  "geradoEm": "2026-12-06T16:37:32+00:00",
+  "versaoAtual": "2.3.0",
+  "totalEntradas": 7,
   "entradas": [
+    {
+      "versao": "2.3.0",
+      "data": "2026-12-06",
+      "autor": "",
+      "escopo": "Grimório do Mestre, fase 3: **arrastar para reordenar** cenas e capítulos (mouse e toque) e **chips clicáveis** que abrem uma ficha resumida do NPC, monstro, personagem, item, local ou dungeon vinculado. **MINOR**.",
+      "arquivos": [
+        "js/aoMestre/criarHistorias.js, style.css, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "Alça de arraste (⋮ + número) em cada cena da página e no número de cada capítulo do sumário; a lista rola sozinha perto das bordas; a nova ordem é salva ao soltar. Implementado com *pointer events* (`touch-action: none`), então funciona no celular. Os botões ↑↓ continuam existindo."
+                ],
+                [
+                  "li",
+                  "Clicar num chip de vínculo (na edição, no modo leitura ou na leitura da Comunidade) abre um modal com imagem, nome, atributos (nível/HP/MP/ATK/DEF/EVA, tipo de ser, raridade…) e textos cadastrados (descrição, história, características, curiosidades). Se o registro foi excluído do cadastro, avisa em vez de quebrar."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Harness local: arrastar cena 2 acima da 1 e capítulo 2 acima do 1 (pointerType `touch`), sumário e página atualizados e 2 gravações; clique no chip abre a ficha; clique pós-arraste não dispara ação."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Grimório do Mestre, fase 3: arrastar para reordenar cenas e capítulos…"
+    },
     {
       "versao": "2.2.0",
       "data": "2026-12-06",

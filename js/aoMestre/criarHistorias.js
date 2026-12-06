@@ -228,6 +228,7 @@ export async function renderCriarHistoriasTab() {
     root.addEventListener('click', tratarClique);
     root.addEventListener('input', tratarInput);
     root.addEventListener('change', tratarChange);
+    root.addEventListener('pointerdown', tratarPointerDown);
 
     if (!historiasState.carregado) {
         await carregarCampanhas();
@@ -317,9 +318,9 @@ function renderSumario() {
                     </button>`;
         }).join('') : '';
         return `
-            <div class="gr-sumario__cap ${ativo ? 'gr-sumario__cap--ativo' : ''}">
+            <div class="gr-sumario__cap ${ativo ? 'gr-sumario__cap--ativo' : ''}" data-cap="${escapeHTML(cap.idCapitulo)}">
                 <button type="button" class="gr-sumario__capbtn" data-acao="abrir-capitulo" data-cap="${escapeHTML(cap.idCapitulo)}">
-                    <span class="gr-sumario__num">${i + 1}</span>
+                    <span class="gr-sumario__num gr-alca" data-arrastar="capitulo" title="Arraste para reordenar">${i + 1}</span>
                     <span class="gr-sumario__captitulo">${escapeHTML(cap.titulo || 'Capítulo')}</span>
                     <span class="gr-sumario__qtd">${cap.notas.length}</span>
                 </button>
@@ -424,9 +425,11 @@ function htmlChipsVinculos(nota, editavel) {
         const def = VINCULOS[v.tipo] || { icone: 'fa-link', rotulo: v.tipo };
         const nome = v.nome || nomeDoVinculo(v.tipo, v.id) || 'Sem nome';
         const img = imagemDoVinculo(v.tipo, v.id);
-        return `<span class="gr-chip gr-chip--${escapeHTML(v.tipo)}" title="${escapeHTML(def.rotulo)}">
-                    ${img ? `<img src="${escapeHTML(img)}" alt="" loading="lazy">` : `<i class="fas ${def.icone}"></i>`}
-                    <span>${escapeHTML(nome)}</span>
+        return `<span class="gr-chip gr-chip--${escapeHTML(v.tipo)}">
+                    <button type="button" class="gr-chip__corpo" data-acao="ver-vinculo" data-tipo="${escapeHTML(v.tipo)}" data-id="${escapeHTML(v.id)}" title="${escapeHTML(def.rotulo)} — ver ficha">
+                        ${img ? `<img src="${escapeHTML(img)}" alt="" loading="lazy">` : `<i class="fas ${def.icone}"></i>`}
+                        <span>${escapeHTML(nome)}</span>
+                    </button>
                     ${editavel ? `<button type="button" class="gr-chip__x" data-acao="remover-vinculo" data-nota="${escapeHTML(nota.idNota)}" data-tipo="${escapeHTML(v.tipo)}" data-id="${escapeHTML(v.id)}" title="Remover vínculo">&times;</button>` : ''}
                 </span>`;
     }).join('');
@@ -482,7 +485,7 @@ function htmlCenaEdicao(nota, i, cap) {
     return `
         <article id="gr-cena-${id}" class="gr-cena ${t.classe}" data-nota="${id}">
             <header class="gr-cena__cab">
-                <span class="gr-cena__num">${i + 1}</span>
+                <span class="gr-cena__num gr-alca" data-arrastar="cena" title="Arraste para reordenar"><i class="fas fa-grip-vertical"></i>${i + 1}</span>
                 <select class="gr-select gr-select--tipo" data-campo="nota-tipo" data-nota="${id}" title="Tipo da cena">
                     ${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === nota.tipo ? 'selected' : ''}>${v.rotulo}</option>`).join('')}
                 </select>
@@ -608,7 +611,63 @@ function tratarChange(e) {
     }
 }
 
+// --- Arrastar para reordenar (pointer events: funciona com mouse e toque) ---------
+function tratarPointerDown(e) {
+    const alca = e.target.closest('[data-arrastar]');
+    if (!alca || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (alca.dataset.arrastar === 'cena') {
+        iniciarArraste(e, alca.closest('.gr-cena'), '.gr-cena', ids => window.criarHistorias.reordenarNotas(ids));
+    } else if (alca.dataset.arrastar === 'capitulo') {
+        iniciarArraste(e, alca.closest('.gr-sumario__cap'), '.gr-sumario__cap', ids => window.criarHistorias.reordenarCapitulos(ids));
+    }
+}
+
+function iniciarArraste(e, item, seletor, aoSoltar) {
+    if (!item) return;
+    e.preventDefault();
+    const lista = item.parentElement;
+    const rolavel = item.closest('.gr-pagina, .gr-sumario');
+    const ordemInicial = Array.from(lista.children).map(el => el.dataset.nota || el.dataset.cap);
+    let moveu = false;
+
+    item.classList.add('gr-arrastando');
+    document.body.classList.add('gr-arrastando-body');
+
+    const mover = ev => {
+        moveu = true;
+        if (rolavel) {
+            const r = rolavel.getBoundingClientRect();
+            if (ev.clientY < r.top + 40) rolavel.scrollTop -= 12;
+            else if (ev.clientY > r.bottom - 40) rolavel.scrollTop += 12;
+        }
+        const sob = document.elementFromPoint(ev.clientX, ev.clientY);
+        const alvo = sob && sob.closest(seletor);
+        if (!alvo || alvo === item || alvo.parentElement !== lista) return;
+        const ra = alvo.getBoundingClientRect();
+        const antes = ev.clientY < ra.top + ra.height / 2;
+        lista.insertBefore(item, antes ? alvo : alvo.nextSibling);
+    };
+    const soltar = () => {
+        document.removeEventListener('pointermove', mover);
+        document.removeEventListener('pointerup', soltar);
+        document.removeEventListener('pointercancel', soltar);
+        item.classList.remove('gr-arrastando');
+        document.body.classList.remove('gr-arrastando-body');
+        const ordem = Array.from(lista.children).map(el => el.dataset.nota || el.dataset.cap);
+        if (moveu) historiasState.ignorarProximoClique = true;
+        if (ordem.join() !== ordemInicial.join()) aoSoltar(ordem);
+    };
+    document.addEventListener('pointermove', mover);
+    document.addEventListener('pointerup', soltar);
+    document.addEventListener('pointercancel', soltar);
+}
+
 async function tratarClique(e) {
+    if (historiasState.ignorarProximoClique) {
+        historiasState.ignorarProximoClique = false;
+        e.preventDefault();
+        return;
+    }
     const btn = e.target.closest('[data-acao]');
     if (!btn || btn.disabled) return;
     const acao = btn.dataset.acao;
@@ -634,6 +693,7 @@ async function tratarClique(e) {
         case 'vinc-tab': return api.trocarAbaVinculo(btn.dataset.tipo);
         case 'vinc-add': return api.adicionarVinculo(btn.dataset.tipo, btn.dataset.id, btn.dataset.nome);
         case 'remover-vinculo': return api.removerVinculo(btn.dataset.nota, btn.dataset.tipo, btn.dataset.id);
+        case 'ver-vinculo': return api.verFichaVinculo(btn.dataset.tipo, btn.dataset.id);
         case 'remover-ligacao': return api.removerLigacao(btn.dataset.id);
         case 'confirmar-nova-campanha': return api.confirmarNovaCampanha();
         case 'escolher-cor-nova': {
@@ -711,6 +771,56 @@ async function renderListaVinculo() {
             <span>${escapeHTML(x.nome || 'Sem nome')}</span>
             <i class="fas ${ja.has(x.id) ? 'fa-check' : 'fa-plus'} gr-vinc__marca"></i>
         </button>`).join('');
+}
+
+// ---------------------------------------------------------------------------------
+// Ficha resumida de um vínculo (NPC, monstro, item…)
+// ---------------------------------------------------------------------------------
+async function objetoDoVinculo(tipo, id) {
+    const def = VINCULOS[tipo];
+    if (!def) return null;
+    const fonte = await Promise.resolve(def.fonte());
+    return (fonte || []).find(x => x.id === id) || null;
+}
+
+function htmlFichaVinculo(tipo, obj, nomeFallback) {
+    const def = VINCULOS[tipo];
+    if (!obj) {
+        return `<div class="gr-ficha gr-ficha--vazia"><i class="fas ${def.icone}"></i><div><span class="gr-rotulo">${escapeHTML(def.rotulo)}</span><h3>${escapeHTML(nomeFallback || 'Registro não encontrado')}</h3><p>Este registro não está mais no cadastro (pode ter sido excluído).</p></div></div>`;
+    }
+    const nome = def.nome(obj) || nomeFallback || 'Sem nome';
+    const img = def.img ? def.img(obj) : (obj.imagemPrincipal || obj.imageUrls?.imagem1 || '');
+    const stats = [];
+    const addStat = (rotulo, valor) => { if (valor !== undefined && valor !== null && valor !== '') stats.push(`<span class="gr-ficha__stat"><b>${rotulo}</b>${escapeHTML(String(valor))}</span>`); };
+    if (tipo === 'npc' || tipo === 'monstro' || tipo === 'personagem') {
+        addStat('Nível', obj.levelPersonagemBase ?? obj.ficha?.level);
+        addStat('HP', obj.hpMaxPersonagemBase);
+        addStat('MP', obj.mpMaxPersonagemBase);
+        addStat('ATK', obj.atk_base);
+        addStat('DEF', obj.def_base);
+        addStat('EVA', obj.eva_base);
+    }
+    if (tipo === 'npc') { addStat('Ser', obj.tipoDeSer); addStat('Supremacia', obj.supremacia); }
+    if (tipo === 'personagem') addStat('Jogador', obj.jogador?.nome || obj.jogador);
+    if (tipo === 'item') { addStat('Tipo', obj.tipo); addStat('Raridade', obj.raridade); addStat('Tier', obj.tier); }
+
+    const blocos = [];
+    const addTexto = (rotulo, txt) => { if (txt && String(txt).trim()) blocos.push(`<div class="gr-ficha__bloco"><span class="gr-rotulo">${rotulo}</span>${paragrafos(String(txt))}</div>`); };
+    addTexto('Descrição', obj.descricao || obj.description || obj.desc);
+    addTexto('História', obj.historia);
+    addTexto('Características físicas', obj.caracteristicasFisicas);
+    addTexto('Curiosidades', obj.curiosidades);
+
+    return `
+        <div class="gr-ficha">
+            <div class="gr-ficha__img">${img ? `<img src="${escapeHTML(img)}" alt="">` : `<i class="fas ${def.icone}"></i>`}</div>
+            <div class="gr-ficha__info">
+                <span class="gr-rotulo">${escapeHTML(def.rotulo)}</span>
+                <h3>${escapeHTML(nome)}</h3>
+                ${stats.length ? `<div class="gr-ficha__stats">${stats.join('')}</div>` : ''}
+                ${blocos.join('') || '<p class="gr-leitura__vazio">Sem descrição cadastrada.</p>'}
+            </div>
+        </div>`;
 }
 
 // ---------------------------------------------------------------------------------
@@ -987,6 +1097,43 @@ window.criarHistorias = {
         nota.vinculos.lista = nota.vinculos.lista.filter(v => !(v.tipo === tipo && v.id === id));
         sincronizarVinculosLegados(nota);
         agendarSalvar(camp, true);
+        renderPagina();
+    },
+
+    verFichaVinculo: async function (tipo, id) {
+        if (!VINCULOS[tipo] || !id) return;
+        const nomeSalvo = capAtivo()?.notas.flatMap(n => n.vinculos?.lista || []).find(v => v.tipo === tipo && v.id === id)?.nome
+            || (historiasState.tabelas.__comunidade || []).flatMap(c => c.capitulos).flatMap(cap => cap.notas).flatMap(n => n.vinculos?.lista || []).find(v => v.tipo === tipo && v.id === id)?.nome;
+        const modal = abrirModal(`<div class="gr-vazio"><i class="fas fa-spinner fa-spin"></i></div>`, 'gr-modal__caixa--ficha');
+        const obj = await objetoDoVinculo(tipo, id);
+        const caixa = modal.querySelector('.gr-modal__caixa');
+        if (!caixa || !document.body.contains(modal)) return;
+        caixa.querySelector('.gr-vazio')?.remove();
+        caixa.insertAdjacentHTML('beforeend', htmlFichaVinculo(tipo, obj, nomeSalvo));
+    },
+
+    reordenarNotas: function (ids) {
+        const camp = campAtiva();
+        const cap = capAtivo();
+        if (!camp || !cap || !Array.isArray(ids)) return;
+        const porId = new Map(cap.notas.map(n => [n.idNota, n]));
+        const novas = ids.map(id => porId.get(id)).filter(Boolean);
+        if (novas.length !== cap.notas.length) return;
+        cap.notas = novas;
+        agendarSalvar(camp, true);
+        renderSumario();
+        renderPagina();
+    },
+
+    reordenarCapitulos: function (ids) {
+        const camp = campAtiva();
+        if (!camp || !Array.isArray(ids)) return;
+        const porId = new Map(camp.capitulos.map(c => [c.idCapitulo, c]));
+        const novos = ids.map(id => porId.get(id)).filter(Boolean);
+        if (novos.length !== camp.capitulos.length) return;
+        camp.capitulos = novos;
+        agendarSalvar(camp, true);
+        renderSumario();
         renderPagina();
     },
 
