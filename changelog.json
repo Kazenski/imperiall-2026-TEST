@@ -1,8 +1,46 @@
 {
-  "geradoEm": "2026-12-04T20:28:50+00:00",
-  "versaoAtual": "2.1.2",
-  "totalEntradas": 4,
+  "geradoEm": "2026-12-06T16:13:49+00:00",
+  "versaoAtual": "2.1.3",
+  "totalEntradas": 5,
   "entradas": [
+    {
+      "versao": "2.1.3",
+      "data": "2026-12-06",
+      "autor": "",
+      "escopo": "O site **não entra mais sozinho no modo jogador** no celular: por padrão abre sempre a versão completa (desktop), em qualquer aparelho; o modo jogador só liga quando a pessoa clica em **Modo jogador** (ou usa `?modo=jogador`). **PATCH**.",
+      "arquivos": [
+        "js/mobile/modoJogador.js, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Alterado",
+          "chave": "alterado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`js/mobile/modoJogador.js`: removida a ativação automática por largura de tela (≤ 820 px). A preferência salva (`kz-modo-jogador = celular`) continua valendo para quem já escolheu; o ícone de monitor no cabeçalho do modo jogador volta ao site completo e grava a escolha."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        }
+      ],
+      "titulo": "O site não entra mais sozinho no modo jogador no celular: por padrão abre sempre a versão completa…"
+    },
     {
       "versao": "2.1.2",
       "data": "2026-12-04",

@@ -2,6 +2,15 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.1.3] — 2026-12-06
+### Escopo
+O site **não entra mais sozinho no modo jogador** no celular: por padrão abre sempre a versão completa (desktop), em qualquer aparelho; o modo jogador só liga quando a pessoa clica em **Modo jogador** (ou usa `?modo=jogador`). **PATCH**.
+
+### Alterado
+- `js/mobile/modoJogador.js`: removida a ativação automática por largura de tela (≤ 820 px). A preferência salva (`kz-modo-jogador = celular`) continua valendo para quem já escolheu; o ícone de monitor no cabeçalho do modo jogador volta ao site completo e grava a escolha.
+
+### Arquivos tocados
+- js/mobile/modoJogador.js, CHANGELOG.md, changelog.json
 ## [v2.1.2] — 2026-12-04
 ### Escopo
 Modo jogador (celular): **Mochila** com cartões do dobro do tamanho, nome do item visível e ações por toque. Só CSS escopado em `body.modo-jogador`; o site de desktop não muda. **PATCH**.

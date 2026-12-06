@@ -6,13 +6,13 @@
 //
 // Não duplica lógica: as abas continuam sendo renderizadas por window.showTab nos mesmos
 // containers; o que muda é o layout (style.css, regras sob `body.modo-jogador`).
-// Só é ativado depois do login (botão no topo ou automaticamente em telas pequenas na
-// 1ª vez). Preferência em localStorage: kz-modo-jogador = 'celular' | 'site'.
+// Só é ativado depois do login e SÓ por escolha do usuário (botão "Modo jogador" no
+// topo ou ?modo=jogador) — nunca pelo tamanho da tela: por padrão, mesmo no celular,
+// abre a versão completa. Preferência em localStorage: kz-modo-jogador = 'celular' | 'site'.
 import { globalState } from '../core/state.js';
 import { escapeHTML } from '../core/utils.js';
 
 const CHAVE = 'kz-modo-jogador';
-const LARGURA_CELULAR = 820;
 // Abas da ficha que NÃO vão para o celular (Arena é 100% mouse: arrasto, hover e botão direito)
 const EXCLUIDAS = new Set(['arena-combate']);
 const INICIO = { id: 'inicio-jogador', icon: 'fa-house', label: 'Início' };
@@ -32,11 +32,11 @@ export function iniciarModoJogador(fichaTabs) {
     window.modoJogadorAPI = { ativar, sair, abrir, ativo: () => ativo };
 }
 
-/** Chamado no fim do login: decide se abre o celular (preferência ou 1ª vez em tela pequena). */
+/** Chamado no fim do login: só reabre o modo jogador se o usuário o escolheu antes
+ *  (botão "Modo jogador" ou ?modo=jogador). Nunca força pelo tamanho da tela:
+ *  por padrão, mesmo no celular, abre a versão completa do site. */
 export function restaurarModoJogador() {
-    const pref = localStorage.getItem(CHAVE);
-    const telaPequena = window.matchMedia(`(max-width: ${LARGURA_CELULAR}px)`).matches;
-    if (pref === 'celular' || (!pref && telaPequena)) {
+    if (localStorage.getItem(CHAVE) === 'celular') {
         ativar();
         return true;
     }
