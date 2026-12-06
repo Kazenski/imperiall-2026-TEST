@@ -1,8 +1,74 @@
 {
-  "geradoEm": "2026-12-06T16:37:32+00:00",
-  "versaoAtual": "2.3.0",
-  "totalEntradas": 7,
+  "geradoEm": "2026-12-06T16:46:42+00:00",
+  "versaoAtual": "2.3.1",
+  "totalEntradas": 8,
   "entradas": [
+    {
+      "versao": "2.3.1",
+      "data": "2026-12-06",
+      "autor": "",
+      "escopo": "Estante do Grimório: cartões apareciam **esmagados** (só a lombada) quando o mestre tinha muitas campanhas; listagem refeita. **PATCH**.",
+      "arquivos": [
+        "js/aoMestre/criarHistorias.js, style.css, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Corrigido",
+          "chave": "corrigido",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`style.css`: a estante é uma coluna flex de altura fixa e os cartões encolhiam para caber (`flex-shrink`). Agora `flex-shrink: 0` nos cartões e também nos itens do sumário, da lista de vínculos e nos vazios, que tinham o mesmo risco."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Alterado",
+          "chave": "alterado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "Estante ordenada por **última edição** (depois por nome); cartão com nome em até 2 linhas, contagem de capítulos/cenas, ícone de pública e data curta."
+                ],
+                [
+                  "li",
+                  "**Busca** por nome quando há mais de 5 campanhas (mantém o foco enquanto digita); contador no título."
+                ],
+                [
+                  "li",
+                  "Admin vê as campanhas agrupadas em **Minhas** e **De outros mestres**."
+                ],
+                [
+                  "li",
+                  "Caixa de texto das cenas começa com 2 linhas em vez de 3 (menos espaço vazio em cenas curtas)."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        }
+      ],
+      "titulo": "Estante do Grimório: cartões apareciam esmagados…"
+    },
     {
       "versao": "2.3.0",
       "data": "2026-12-06",

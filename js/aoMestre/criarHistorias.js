@@ -130,12 +130,26 @@ function paragrafos(texto) {
     return partes.map(p => `<p>${escapeHTML(p)}</p>`).join('');
 }
 
-function dataFormatada(ts) {
+function dataFormatada(ts, curta = false) {
     try {
         const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : (ts ? new Date(ts) : null);
         if (!d || isNaN(d)) return '';
+        if (curta) return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
         return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
     } catch { return ''; }
+}
+
+function tempoDe(ts) {
+    try {
+        const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : (ts ? new Date(ts) : null);
+        return d && !isNaN(d) ? d.getTime() : 0;
+    } catch { return 0; }
+}
+
+// Mais recentes primeiro; empate por nome.
+function ordemEstante(a, b) {
+    return (tempoDe(b.atualizadoEm || b.dataCriacao) - tempoDe(a.atualizadoEm || a.dataCriacao))
+        || (a.nomeCampanha || '').localeCompare(b.nomeCampanha || '');
 }
 
 function corValida(cor) {
@@ -254,7 +268,7 @@ async function carregarCampanhas() {
         const snap = await getDocs(q);
         historiasState.campanhas = snap.docs
             .map(d => normalizarCampanha({ id: d.id, ...d.data() }))
-            .sort((a, b) => (a.nomeCampanha || '').localeCompare(b.nomeCampanha || ''));
+            .sort(ordemEstante);
         historiasState.carregado = true;
     } catch (e) {
         console.error('[Histórias] Erro ao carregar campanhas', e);
@@ -274,27 +288,52 @@ function renderEstante() {
         return;
     }
 
-    const cards = historiasState.campanhas.map(c => {
+    const uid = uidAtual();
+    const termo = (historiasState.buscaEstante || '').trim().toLowerCase();
+    const todas = historiasState.campanhas;
+    const filtradas = termo ? todas.filter(c => (c.nomeCampanha || '').toLowerCase().includes(termo)) : todas;
+
+    const card = c => {
         const ativa = c.id === historiasState.idCampanhaAtiva;
         const nCaps = (c.capitulos || []).length;
         const nCenas = (c.capitulos || []).reduce((s, cap) => s + (cap.notas || []).length, 0);
-        const minha = c.idMestre === uidAtual();
+        const quando = dataFormatada(c.atualizadoEm || c.dataCriacao, true);
         return `
-            <button type="button" class="gr-livro ${ativa ? 'gr-livro--ativo' : ''}" data-acao="abrir-campanha" data-id="${escapeHTML(c.id)}" style="--gr-cor:${corValida(c.cor)}">
+            <button type="button" class="gr-livro ${ativa ? 'gr-livro--ativo' : ''}" data-acao="abrir-campanha" data-id="${escapeHTML(c.id)}" style="--gr-cor:${corValida(c.cor)}" title="${escapeHTML(c.nomeCampanha || '')}">
                 <span class="gr-livro__lombada"></span>
                 <span class="gr-livro__corpo">
                     <span class="gr-livro__nome">${escapeHTML(c.nomeCampanha || 'Sem nome')}</span>
-                    <span class="gr-livro__meta">${nCaps} cap. · ${nCenas} cenas${c.isPublic ? ' · <i class="fas fa-globe" title="Pública"></i>' : ''}${!minha ? ' · <i class="fas fa-user-secret" title="De outro mestre"></i>' : ''}</span>
+                    <span class="gr-livro__meta">
+                        <span>${nCaps} cap. · ${nCenas} cena${nCenas === 1 ? '' : 's'}</span>
+                        ${c.isPublic ? '<i class="fas fa-globe" title="Compartilhada na Comunidade"></i>' : ''}
+                        ${quando ? `<span class="gr-livro__data">${escapeHTML(quando)}</span>` : ''}
+                    </span>
                 </span>
             </button>`;
-    }).join('');
+    };
+
+    const minhas = filtradas.filter(c => c.idMestre === uid);
+    const outras = filtradas.filter(c => c.idMestre !== uid);
+    let lista = '';
+    if (outras.length) {
+        lista = `${minhas.length ? `<div class="gr-estante__grupo">Minhas (${minhas.length})</div>${minhas.map(card).join('')}` : ''}
+                 <div class="gr-estante__grupo">De outros mestres (${outras.length})</div>${outras.map(card).join('')}`;
+    } else {
+        lista = minhas.map(card).join('');
+    }
+    if (!lista) {
+        lista = termo
+            ? `<div class="gr-vazio">Nada encontrado para “${escapeHTML(termo)}”.</div>`
+            : `<div class="gr-vazio">Nenhuma campanha ainda.<br>Clique em <b>Nova</b> para começar seu primeiro livro.</div>`;
+    }
 
     el.innerHTML = `
         <div class="gr-estante__topo">
-            <span class="gr-rotulo">Estante</span>
+            <span class="gr-rotulo">Estante <span class="gr-estante__qtd">${todas.length}</span></span>
             <button type="button" class="gr-btn gr-btn--mini" data-acao="nova-campanha" title="Nova campanha"><i class="fas fa-plus"></i> Nova</button>
         </div>
-        ${cards || `<div class="gr-vazio">Nenhuma campanha ainda.<br>Clique em <b>Nova</b> para começar seu primeiro livro.</div>`}
+        ${todas.length > 5 ? `<div class="gr-estante__busca"><input type="search" class="gr-input" data-campo="busca-estante" value="${escapeHTML(historiasState.buscaEstante || '')}" placeholder="Buscar campanha…" autocomplete="off"></div>` : ''}
+        ${lista}
     `;
 }
 
@@ -497,7 +536,7 @@ function htmlCenaEdicao(nota, i, cap) {
                 </div>
             </header>
             ${nota.tipo === 'dialogo' ? htmlRetratoDialogo(nota) : ''}
-            <textarea class="gr-cena__texto" data-campo="nota-texto" data-nota="${id}" rows="3" placeholder="${nota.tipo === 'dialogo' ? 'O que o personagem diz…' : 'Escreva a cena: o que acontece, o que os jogadores veem, ganchos, segredos do mestre…'}">${escapeHTML(nota.conteudo || '')}</textarea>
+            <textarea class="gr-cena__texto" data-campo="nota-texto" data-nota="${id}" rows="2" placeholder="${nota.tipo === 'dialogo' ? 'O que o personagem diz…' : 'Escreva a cena: o que acontece, o que os jogadores veem, ganchos, segredos do mestre…'}">${escapeHTML(nota.conteudo || '')}</textarea>
             <footer class="gr-cena__rodape">
                 <div class="gr-chips">
                     ${htmlChipsVinculos(nota, true)}
@@ -547,6 +586,13 @@ function tratarInput(e) {
     if (campo === 'vinc-busca') {
         historiasState.vinculo.busca = el.value;
         renderListaVinculo();
+        return;
+    }
+    if (campo === 'busca-estante') {
+        historiasState.buscaEstante = el.value;
+        renderEstante();
+        const inp = document.querySelector('[data-campo="busca-estante"]');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
         return;
     }
     if (!camp) return;

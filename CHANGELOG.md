@@ -2,6 +2,21 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.3.1] — 2026-12-06
+### Escopo
+Estante do Grimório: cartões apareciam **esmagados** (só a lombada) quando o mestre tinha muitas campanhas; listagem refeita. **PATCH**.
+
+### Corrigido
+- `style.css`: a estante é uma coluna flex de altura fixa e os cartões encolhiam para caber (`flex-shrink`). Agora `flex-shrink: 0` nos cartões e também nos itens do sumário, da lista de vínculos e nos vazios, que tinham o mesmo risco.
+
+### Alterado
+- Estante ordenada por **última edição** (depois por nome); cartão com nome em até 2 linhas, contagem de capítulos/cenas, ícone de pública e data curta.
+- **Busca** por nome quando há mais de 5 campanhas (mantém o foco enquanto digita); contador no título.
+- Admin vê as campanhas agrupadas em **Minhas** e **De outros mestres**.
+- Caixa de texto das cenas começa com 2 linhas em vez de 3 (menos espaço vazio em cenas curtas).
+
+### Arquivos tocados
+- js/aoMestre/criarHistorias.js, style.css, CHANGELOG.md, changelog.json
 ## [v2.3.0] — 2026-12-06
 ### Escopo
 Grimório do Mestre, fase 3: **arrastar para reordenar** cenas e capítulos (mouse e toque) e **chips clicáveis** que abrem uma ficha resumida do NPC, monstro, personagem, item, local ou dungeon vinculado. **MINOR**.
