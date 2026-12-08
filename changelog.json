@@ -1,8 +1,118 @@
 {
-  "geradoEm": "2026-12-06T17:02:23+00:00",
-  "versaoAtual": "2.4.0",
-  "totalEntradas": 9,
+  "geradoEm": "2026-12-08T19:47:02+00:00",
+  "versaoAtual": "2.5.0",
+  "totalEntradas": 10,
   "entradas": [
+    {
+      "versao": "2.5.0",
+      "data": "2026-12-08",
+      "autor": "",
+      "escopo": "Modo jogador (celular): rodada de UI/UX nas abas Início, Painel de Ficha, Mochila, Constelação, Oficina de Criação, Extração e Mapa Mundi; correção do \"bloco escuro\" que aparecia no fim de todas as abas; constelação arrastável por toque. Sem mudança no banco. **MINOR**.",
+      "arquivos": [
+        "index.html, style.css, js/main.js, js/tabs/painelFichas.js, js/tabs/constelacao.js, js/tabs/mapa.js, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Corrigido",
+          "chave": "corrigido",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Bloco escuro no fim de todas as abas**: era o container da aba Mapa Mundi (`#map-player-container`). A regra `body.modo-jogador #mapa-movimento-content { display:flex }` não tinha condição e, por usar id, vencia a classe `.hidden`, então a aba do mapa (vazia) ficava sempre visível abaixo do conteúdo. Agora só vale com a aba ativa (`style.css`)."
+                ],
+                [
+                  "li",
+                  "**Mapa Mundi \"não abria\"**: o Leaflet media o container ainda com altura 0 (aba saindo de `display:none`) e ficava em branco. `js/tabs/mapa.js` re-mede (`invalidateSize` + `fitBounds`) após o layout e com `ResizeObserver`; a mensagem sem sessão explica, no celular, que o seletor de sessão fica na aba Início; listener da sessão não acumula mais ao reabrir."
+                ],
+                [
+                  "li",
+                  "**Galeria de aparências** (site e celular): a estrela \"principal\" tinha 28 px num slot de 56 px e continuava clicável invisível — no toque, metade do slot vazio virava \"definir como principal\" em vez de \"adicionar imagem\". Agora só existe em slots com imagem, é menor (20 px) e fica sempre visível em telas sem hover (`style.css`, `js/tabs/painelFichas.js`)."
+                ],
+                [
+                  "li",
+                  "**Constelação — \"riscos\" soltos**: no zoom 1 o desenho de 800 px mostrava só o miolo num celular, sobrando linhas de conexão sem os nós. Agora enquadra o desenho inteiro ao abrir (e ao girar a tela) até o usuário mexer na câmera."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Início**: barras ganham rótulo com nome completo no celular — *Vida (HP)*, *Mana (MP)*, *Fome* — e a barra de fome passa a exibir o valor (`index.html`, `js/main.js` grava `#hdr-fome-text`). Desktop fica como antes."
+                ],
+                [
+                  "li",
+                  "**Constelação**: arraste por toque/caneta/mouse e **pinça para zoom** (Pointer Events, `touch-action: none`); roda do mouse dá zoom; toque num nó bloqueado/desbloqueado mostra a dica (não há hover no celular); dica não sai da área do desenho."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Alterado",
+          "chave": "alterado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Painel de Ficha**: quadradinhos da galeria em grade fluida (`repeat(auto-fill, minmax(52px,1fr))`, 1:1), ocupando a largura do módulo pai em vez de 56 px fixos; no celular a imagem principal fica acima da grade, que não rola mais internamente."
+                ],
+                [
+                  "li",
+                  "**Mochila (celular)**: busca na largura toda; \"Ordem\" = rótulo + select na mesma linha sem quebrar; filtros em linhas que quebram; contador de peso compacto."
+                ],
+                [
+                  "li",
+                  "**Oficina de Criação e Extração (celular)**: blocos em coluna (filtros → grade → bancada/painel de detalhes), cada um na largura toda; receitas em 1 coluna, itens de extração em 3; abas de profissão quebram linha."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Harness local (view forçada, sem login): `#mapa-movimento-content` fica `display:none` nas outras abas; galeria com 26 slots a 64 px cada preenchendo a largura, estrela só nos slots com imagem; barras Vida/Mana/Fome com valores no modo jogador e inalteradas no desktop."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Modo jogador (celular): rodada de UI/UX nas abas Início, Painel de Ficha, Mochila, Constelação…"
+    },
     {
       "versao": "2.4.0",
       "data": "2026-12-06",

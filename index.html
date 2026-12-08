@@ -166,7 +166,9 @@
                         </div>
                     </div>
 
-                    <div class="p-2 flex flex-col gap-1.5 border-b border-slate-800 bg-slate-900/20">
+                    <div id="sidebar-bars" class="p-2 flex flex-col gap-1.5 border-b border-slate-800 bg-slate-900/20">
+                        <div class="sb-bar">
+                        <span class="sb-bar__nome" aria-hidden="true"><i class="fas fa-heart text-red-400"></i> Vida <small>HP</small></span>
                         <div
                             class="relative w-full h-4 bg-slate-950 rounded border border-slate-700 overflow-hidden shadow-inner group">
                             <div id="hdr-hp-base"
@@ -183,6 +185,9 @@
                                 <span>HP</span> <span id="hdr-hp-text">0/0</span>
                             </div>
                         </div>
+                        </div>
+                        <div class="sb-bar">
+                        <span class="sb-bar__nome" aria-hidden="true"><i class="fas fa-droplet text-blue-400"></i> Mana <small>MP</small></span>
                         <div
                             class="relative w-full h-4 bg-slate-950 rounded border border-slate-700 overflow-hidden shadow-inner group">
                             <div id="hdr-mp-base"
@@ -199,11 +204,20 @@
                                 <span>MP</span> <span id="hdr-mp-text">0/0</span>
                             </div>
                         </div>
+                        </div>
+                        <div class="sb-bar sb-bar--fome">
+                        <span class="sb-bar__nome" aria-hidden="true"><i class="fas fa-drumstick-bite text-amber-500"></i> Fome</span>
                         <div id="bar-fome-track"
-                            class="relative w-full h-3 bg-slate-950 rounded border border-slate-700 overflow-hidden shadow-inner mt-1">
+                            class="relative w-full h-3 bg-slate-950 rounded border border-slate-700 overflow-hidden shadow-inner mt-1"
+                            title="Fome">
                             <div id="bar-fome-fill"
                                 class="absolute left-0 top-0 h-full bg-gradient-to-r from-amber-900 to-amber-800 transition-all z-0"
                                 style="width: 100%;"></div>
+                            <div
+                                class="sb-bar__texto absolute inset-0 hidden items-center justify-between px-2 text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,1)] z-30 pointer-events-none">
+                                <span>FOME</span> <span id="hdr-fome-text"></span>
+                            </div>
+                        </div>
                         </div>
                     </div>
                 </div>

@@ -14,7 +14,7 @@ export function renderConstelacaoTab() {
 
         // Inicializa o estado de controle da câmera se não existir
         if (!globalState.constelacao) {
-            globalState.constelacao = { transform: { x: 0, y: 0, scale: 1 }, isDragging: false, startPos: { x: 0, y: 0 } };
+            globalState.constelacao = { transform: { x: 0, y: 0, scale: 1 }, isDragging: false, startPos: { x: 0, y: 0 }, autoFit: true };
         }
 
         // 1. INJEÇÃO DO ESQUELETO DE 2 COLUNAS
@@ -88,6 +88,10 @@ export function renderConstelacaoTab() {
 
         renderConstellationBonuses(data);
         renderConstellationCanvas(data);
+        // Na primeira abertura (ou após reset) enquadra o desenho inteiro na área visível:
+        // o desenho tem 800px e, num celular, o zoom 1 mostrava só o miolo — linhas
+        // cortadas sem os nós ("riscos" soltos).
+        requestAnimationFrame(() => ajustarEnquadramento());
 
     } catch (error) {
         console.error("Erro na constelação:", error);
@@ -218,6 +222,15 @@ function renderConstellationCanvas(data) {
                 e.stopPropagation(); 
                 buyConstellationNode(node);
             };
+        } else {
+            // No toque não existe hover: um toque no nó mostra a dica (nome, bônus, status).
+            el.onclick = (e) => {
+                e.stopPropagation();
+                const t = document.getElementById('constellation-tooltip');
+                if (t && t.style.display === 'block' && t.dataset.nodeId === String(node.id)) { t.style.display = 'none'; return; }
+                showConstellationTooltip(e, node, isAccessible, isUnlocked);
+                if (t) t.dataset.nodeId = String(node.id);
+            };
         }
         container.appendChild(el);
     });
@@ -230,6 +243,21 @@ function updateConstellationTransform() {
     layer.style.transform = `translate(calc(-50% + ${t.x}px), calc(-50% + ${t.y}px)) scale(${t.scale})`;
 }
 
+const LAYER_SIZE = 800; // largura/altura do #constellation-layer (px)
+const SCALE_MIN = 0.3, SCALE_MAX = 3;
+
+/** Enquadra o desenho inteiro na área visível quando o usuário ainda não mexeu na câmera. */
+function ajustarEnquadramento() {
+    const st = globalState.constelacao;
+    const wrapper = document.getElementById('canvas-wrapper');
+    if (!st || !st.autoFit || !wrapper) return;
+    const w = wrapper.clientWidth, h = wrapper.clientHeight;
+    if (!w || !h) return;
+    const fit = Math.min(w, h) / LAYER_SIZE * 0.95;
+    st.transform = { x: 0, y: 0, scale: Math.max(SCALE_MIN, Math.min(1, fit)) };
+    updateConstellationTransform();
+}
+
 function showConstellationTooltip(e, node, accessible, unlocked) {
     const t = document.getElementById('constellation-tooltip');
     const wrapper = document.getElementById('canvas-wrapper');
@@ -240,6 +268,11 @@ function showConstellationTooltip(e, node, accessible, unlocked) {
     const rect = wrapper.getBoundingClientRect();
     let x = e.clientX - rect.left + 20;
     let y = e.clientY - rect.top + 20;
+    // Não deixa a dica sair da área do desenho (telas estreitas)
+    const larg = Math.min(220, rect.width - 16);
+    t.style.maxWidth = larg + 'px';
+    if (x + larg > rect.width) x = Math.max(8, e.clientX - rect.left - larg - 12);
+    if (y + 140 > rect.height) y = Math.max(8, e.clientY - rect.top - 150);
     
     t.style.left = x + 'px'; 
     t.style.top = y + 'px';
@@ -305,44 +338,113 @@ async function buyConstellationNode(node) {
 export function setupConstelacaoListeners() {
     const canvasWrapper = document.getElementById('canvas-wrapper');
     if (!canvasWrapper) return;
-    
-    canvasWrapper.onmousedown = null;
-    window.onmousemove = null;
-    window.onmouseup = null;
 
-    canvasWrapper.onmousedown = (e) => {
-        if (e.target.closest('.c-node')) return; 
-        globalState.constelacao.isDragging = true;
-        globalState.constelacao.startPos = { 
-            x: e.clientX - globalState.constelacao.transform.x, 
-            y: e.clientY - globalState.constelacao.transform.y 
-        };
-        canvasWrapper.classList.replace('cursor-grab', 'cursor-grabbing');
+    // Pointer Events cobrem mouse, caneta e toque com o mesmo código (antes era só
+    // mousedown/mousemove: no celular a constelação ficava parada, só o zoom funcionava).
+    // Dois dedos = pinça para zoom + arraste. `touch-action: none` no CSS evita que o
+    // navegador role a página enquanto se arrasta o desenho.
+    canvasWrapper.style.touchAction = 'none';
+    const ponteiros = new Map(); // pointerId -> { x, y }
+    let pinca = null;             // { dist, scale, centro, origem }
+
+    const st = () => globalState.constelacao;
+    const marcarManual = () => { if (st()) st().autoFit = false; };
+
+    const distancia = () => {
+        const [a, b] = [...ponteiros.values()];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const centro = () => {
+        const [a, b] = [...ponteiros.values()];
+        return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     };
 
-    window.onmousemove = (e) => {
-        if (!globalState.constelacao?.isDragging) return;
+    canvasWrapper.onpointerdown = (e) => {
+        if (!st()) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('.c-node') && ponteiros.size === 0) return;
+        ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        canvasWrapper.setPointerCapture?.(e.pointerId);
+        const tooltip = document.getElementById('constellation-tooltip');
+        if (tooltip) tooltip.style.display = 'none';
+
+        if (ponteiros.size === 1) {
+            st().isDragging = true;
+            st().startPos = { x: e.clientX - st().transform.x, y: e.clientY - st().transform.y };
+            canvasWrapper.classList.replace('cursor-grab', 'cursor-grabbing');
+        } else if (ponteiros.size === 2) {
+            st().isDragging = false;
+            pinca = { dist: distancia(), scale: st().transform.scale, centro: centro(), origem: { ...st().transform } };
+        }
+    };
+
+    canvasWrapper.onpointermove = (e) => {
+        if (!st() || !ponteiros.has(e.pointerId)) return;
+        ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
         e.preventDefault();
-        globalState.constelacao.transform.x = e.clientX - globalState.constelacao.startPos.x;
-        globalState.constelacao.transform.y = e.clientY - globalState.constelacao.startPos.y;
+
+        if (ponteiros.size >= 2 && pinca) {
+            const c = centro();
+            const novaEscala = Math.max(SCALE_MIN, Math.min(SCALE_MAX, pinca.scale * (distancia() / (pinca.dist || 1))));
+            st().transform.scale = novaEscala;
+            st().transform.x = pinca.origem.x + (c.x - pinca.centro.x);
+            st().transform.y = pinca.origem.y + (c.y - pinca.centro.y);
+            marcarManual();
+            updateConstellationTransform();
+            return;
+        }
+        if (!st().isDragging) return;
+        st().transform.x = e.clientX - st().startPos.x;
+        st().transform.y = e.clientY - st().startPos.y;
+        marcarManual();
         updateConstellationTransform();
     };
 
-    window.onmouseup = () => {
-        if(globalState.constelacao) globalState.constelacao.isDragging = false;
-        if(canvasWrapper) canvasWrapper.classList.replace('cursor-grabbing', 'cursor-grab');
+    const soltar = (e) => {
+        if (!st()) return;
+        ponteiros.delete(e.pointerId);
+        if (ponteiros.size < 2) pinca = null;
+        if (ponteiros.size === 1) {
+            // Sobrou um dedo: continua arrastando a partir dele, sem "pulo".
+            const [p] = [...ponteiros.values()];
+            st().isDragging = true;
+            st().startPos = { x: p.x - st().transform.x, y: p.y - st().transform.y };
+        } else if (ponteiros.size === 0) {
+            st().isDragging = false;
+            canvasWrapper.classList.replace('cursor-grabbing', 'cursor-grab');
+        }
+    };
+    canvasWrapper.onpointerup = soltar;
+    canvasWrapper.onpointercancel = soltar;
+    canvasWrapper.onlostpointercapture = soltar;
+
+    // Roda do mouse: zoom no ponto do cursor
+    canvasWrapper.onwheel = (e) => {
+        if (!st()) return;
+        e.preventDefault();
+        const fator = e.deltaY < 0 ? 1.1 : 0.9;
+        st().transform.scale = Math.max(SCALE_MIN, Math.min(SCALE_MAX, st().transform.scale * fator));
+        marcarManual();
+        updateConstellationTransform();
     };
 
+    // Reenquadra quando a área muda de tamanho (girar o celular, abrir a aba de novo)
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => ajustarEnquadramento()).observe(canvasWrapper);
+    }
+
     document.getElementById('const-zoom-in')?.addEventListener('click', () => {
-        if(globalState.constelacao) {
-            globalState.constelacao.transform.scale = Math.min(globalState.constelacao.transform.scale * 1.2, 3);
+        if(st()) {
+            st().transform.scale = Math.min(st().transform.scale * 1.2, SCALE_MAX);
+            marcarManual();
             updateConstellationTransform();
         }
     });
 
     document.getElementById('const-zoom-out')?.addEventListener('click', () => {
-        if(globalState.constelacao) {
-            globalState.constelacao.transform.scale = Math.max(globalState.constelacao.transform.scale * 0.8, 0.4);
+        if(st()) {
+            st().transform.scale = Math.max(st().transform.scale * 0.8, SCALE_MIN);
+            marcarManual();
             updateConstellationTransform();
         }
     });
@@ -368,6 +470,7 @@ export function setupConstelacaoListeners() {
             });
             
             globalState.constelacao.transform = { x: 0, y: 0, scale: 1 };
+            globalState.constelacao.autoFit = true;
             updateConstellationTransform();
             
             alert("Constelação resetada com sucesso.");

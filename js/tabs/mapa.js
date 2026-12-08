@@ -9,6 +9,7 @@ let partyMarker = null;
 let fogLayerGroup = null;
 let locationMarkersGroup = null;
 let sessionUnsubscribe = null;
+let mapResizeObserver = null;
 
 // Constantes exatas do seu sistema funcional (v2.2)
 const HEX_RADIUS = 10;
@@ -27,11 +28,15 @@ export function renderMapaTab() {
 
     // Bloqueio se estiver no modo "world"
     if (!sessionId || sessionId === 'world') {
+        const noCelular = document.body.classList.contains('modo-jogador');
+        const ondeFica = noCelular
+            ? 'Vá à aba <b>Início</b> e escolha a sessão de jogo no seletor abaixo do chat (ele só aparece se o Mestre já colocou seu personagem numa sessão).'
+            : 'Selecione uma Sessão de Jogo no topo para carregar o mapa e a névoa de guerra.';
         container.innerHTML = `
-            <div class="flex flex-col items-center justify-center h-full bg-slate-900/50 rounded-xl border border-slate-700 shadow-inner">
+            <div class="flex flex-col items-center justify-center h-full min-h-[50vh] bg-slate-900/50 rounded-xl border border-slate-700 shadow-inner py-10">
                 <i class="fas fa-map-marked-alt text-6xl text-slate-600 mb-4 opacity-50"></i>
                 <h2 class="text-2xl font-cinzel text-slate-400">Cartografia Indisponível</h2>
-                <p class="text-slate-500 mt-2 text-sm text-center max-w-md px-4">Selecione uma Sessão de Jogo no topo para carregar o mapa e a névoa de guerra.</p>
+                <p class="text-slate-500 mt-2 text-sm text-center max-w-md px-4">${ondeFica}</p>
             </div>
         `;
         limparInstanciaMapa();
@@ -96,6 +101,22 @@ function inicializarLeaflet() {
 
     partyMarker = L.marker([-9999, -9999], { icon: groupIcon, zIndexOffset: 20000 }).addTo(mapInstance);
 
+    // O Leaflet mede o container na criação. No modo jogador a aba acaba de sair de
+    // display:none e a altura vem de flex/min-height, então a medida inicial pode ser 0
+    // e o mapa fica em branco. Re-mede quando o layout assenta e sempre que o tamanho mudar.
+    const remedir = () => {
+        if (!mapInstance) return;
+        mapInstance.invalidateSize({ animate: false });
+        mapInstance.fitBounds(bounds);
+    };
+    setTimeout(remedir, 250);
+    setTimeout(remedir, 800);
+    if (typeof ResizeObserver !== 'undefined') {
+        if (mapResizeObserver) mapResizeObserver.disconnect();
+        mapResizeObserver = new ResizeObserver(() => { if (mapInstance) mapInstance.invalidateSize({ animate: false }); });
+        mapResizeObserver.observe(mapDiv);
+    }
+
     conectarFirebase();
 }
 
@@ -103,6 +124,7 @@ function conectarFirebase() {
     const sessionId = globalState.activeSessionId;
     if (!sessionId || sessionId === 'world') return;
 
+    if (sessionUnsubscribe) { sessionUnsubscribe(); sessionUnsubscribe = null; }
     sessionUnsubscribe = onSnapshot(doc(db, "rpg_sessions", sessionId), (docSnap) => {
         if (!docSnap.exists()) return;
 
@@ -239,5 +261,6 @@ function renderizarLocais(revealedIds) {
 
 function limparInstanciaMapa() {
     if (sessionUnsubscribe) { sessionUnsubscribe(); sessionUnsubscribe = null; }
+    if (mapResizeObserver) { mapResizeObserver.disconnect(); mapResizeObserver = null; }
     if (mapInstance) { mapInstance.remove(); mapInstance = null; }
 }

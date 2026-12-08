@@ -278,7 +278,7 @@ export async function renderFichaEditor(fichaId) {
                         </div>
                         <div class="flex-grow flex flex-col min-w-0">
                             <h4 class="text-[9px] text-slate-400 uppercase tracking-widest font-bold mb-1 flex items-center gap-1"><i class="fas fa-images text-sky-400"></i> Galeria de Aparências</h4>
-                            <div id="image-upload-grid" class="flex flex-wrap gap-1.5 overflow-y-auto custom-scroll pr-1 content-start"></div>
+                            <div id="image-upload-grid" class="grid gap-1.5 overflow-y-auto custom-scroll pr-1 content-start flex-1 min-h-0"></div>
                         </div>
                     </div>
 
@@ -443,16 +443,22 @@ function setupImageGallery(container, urls, mainKey) {
 
         const slot = document.createElement('div');
 
-        let classes = 'upload-slot w-14 h-14 relative rounded-md border-2 flex items-center justify-center cursor-pointer overflow-hidden transition-all group shrink-0 ';
+        // Tamanho vem da grade (CSS #image-upload-grid + aspect-ratio em .upload-slot):
+        // os quadrados crescem/encolhem com a largura do módulo pai.
+        let classes = 'upload-slot relative rounded-md border-2 flex items-center justify-center cursor-pointer overflow-hidden transition-all group ';
+        classes += hasImage ? 'has-image ' : 'empty ';
         if (isMain) classes += 'is-main border-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)] ';
         else classes += hasImage ? 'border-slate-600 ' : 'border-slate-700 border-dashed hover:border-sky-500 hover:bg-slate-700/50 ';
 
         slot.className = classes;
         if (isMain) slot.dataset.isMain = "true";
 
+        // A estrela só existe de verdade em slots COM imagem (CSS: .upload-slot.empty .star-btn
+        // fica display:none). Antes ela ocupava metade do quadradinho mesmo invisível e, no
+        // toque, roubava o clique de "adicionar imagem".
         slot.innerHTML = `
-            <button type="button" class="star-btn absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 flex items-center justify-center z-30 transition-all ${isMain ? 'text-amber-500 opacity-100' : 'text-slate-400 opacity-0 group-hover:opacity-100 hover:text-amber-400 hover:scale-110'}" title="Definir como Principal">
-                <i class="fas fa-star text-[8px]"></i>
+            <button type="button" class="star-btn ${isMain ? 'text-amber-500' : 'text-slate-400'}" title="Definir como Principal" aria-label="Definir como imagem principal">
+                <i class="fas fa-star"></i>
             </button>
             
             <div class="slot-view w-full h-full pointer-events-none relative flex items-center justify-center bg-slate-900">
@@ -491,7 +497,7 @@ function setupImageGallery(container, urls, mainKey) {
                 placeholderDiv.classList.remove('flex');
                 placeholderDiv.classList.add('hidden');
 
-                slot.classList.remove('border-dashed', 'border-slate-700');
+                slot.classList.remove('border-dashed', 'border-slate-700', 'empty');
                 slot.classList.add('border-slate-600', 'has-image');
 
                 if (slot.dataset.isMain === "true") updateMainDisplay(blobUrl);
@@ -507,8 +513,8 @@ function setupImageGallery(container, urls, mainKey) {
                 if (s.querySelector('.user-img').src) s.classList.add('border-slate-600');
 
                 const btn = s.querySelector('.star-btn');
-                btn.classList.remove('text-amber-500', 'opacity-100');
-                btn.classList.add('text-slate-400', 'opacity-0');
+                btn.classList.remove('text-amber-500');
+                btn.classList.add('text-slate-400');
 
                 delete s.dataset.isMain;
             });
@@ -517,8 +523,8 @@ function setupImageGallery(container, urls, mainKey) {
             slot.classList.add('is-main', 'border-amber-500', 'shadow-[0_0_8px_rgba(245,158,11,0.4)]');
             slot.dataset.isMain = "true";
 
-            starBtn.classList.remove('text-slate-400', 'opacity-0');
-            starBtn.classList.add('text-amber-500', 'opacity-100');
+            starBtn.classList.remove('text-slate-400');
+            starBtn.classList.add('text-amber-500');
 
             if (!userImg.classList.contains('hidden') && userImg.src) {
                 updateMainDisplay(userImg.src);

@@ -1310,6 +1310,8 @@ window.updateGlobalBars = function () {
     if (fomeAtual > fomeMax) fomeAtual = fomeMax;
 
     setWidth('bar-fome-fill', Math.max(0, Math.min(100, (fomeAtual / fomeMax) * 100)));
+    const txtFomeHdr = document.getElementById('hdr-fome-text');
+    if (txtFomeHdr) txtFomeHdr.textContent = `${Math.floor(fomeAtual)}/${fomeMax}`;
 };
 
 // ==========================================

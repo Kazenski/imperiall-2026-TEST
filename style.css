@@ -304,20 +304,33 @@ label {
     width: 100%; height: 100%; object-fit: cover;
 }
 
-/* Botão de Estrela (Favoritar) */
+/* Grade da galeria: os quadrados preenchem a largura do módulo pai (quantos couberem,
+   mínimo 52px) e mantêm 1:1 pelo aspect-ratio de .upload-slot. */
+#image-upload-grid { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+.upload-slot .slot-view { position: absolute; inset: 0; }
+
+/* Botão de Estrela (Favoritar)
+   BUG CORRIGIDO: tinha 28px num quadrado de 56px e continuava clicável mesmo
+   invisível (opacity 0) — no toque, metade do slot vazio virava "definir como
+   principal" em vez de "adicionar imagem". Agora: só existe em slots com imagem,
+   é menor e, sem hover (celular), fica sempre visível. */
 .upload-slot .star-btn {
-    position: absolute; top: 5px; right: 5px;
-    width: 28px; height: 28px;
-    border-radius: 50%; border: none;
+    position: absolute; top: 3px; right: 3px;
+    width: 20px; height: 20px;
+    border-radius: 50%; border: none; padding: 0;
     display: flex; align-items: center; justify-content: center;
-    font-size: 0.8rem; cursor: pointer; z-index: 30;
-    background: rgba(0,0,0,0.5); backdrop-filter: blur(2px);
-    transition: all 0.2s;
+    font-size: 0.6rem; cursor: pointer; z-index: 30;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(2px);
+    transition: opacity 0.2s, transform 0.2s, background-color 0.2s;
 }
-.upload-slot .star-btn:hover { background: rgba(0,0,0,0.8); transform: scale(1.1); }
+.upload-slot .star-btn:hover { background: rgba(0,0,0,0.85); transform: scale(1.1); color: #fbbf24; }
+.upload-slot.empty .star-btn { display: none; }
 .upload-slot.is-main .star-btn { color: #f59e0b; opacity: 1; }
-.upload-slot:not(.is-main) .star-btn { color: #94a3b8; opacity: 0; }
-.upload-slot:hover .star-btn { opacity: 1; }
+.upload-slot:not(.is-main) .star-btn { color: #94a3b8; opacity: 0; pointer-events: none; }
+.upload-slot:hover .star-btn { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+    .upload-slot.has-image .star-btn { opacity: 1; pointer-events: auto; width: 24px; height: 24px; font-size: .7rem; }
+}
 
 /* --- CALCULADORAS --- */
 .detalhamento-lista, .attribute-column {
@@ -2075,6 +2088,25 @@ body.modo-jogador.mj-inicio #main-sidebar {
 body.modo-jogador.mj-inicio #content-container { display: none !important; }
 body.modo-jogador #content-container { flex: 1 1 auto; min-height: 0; padding: .75rem !important; overflow-y: auto !important; overflow-x: hidden; }
 body.modo-jogador #sidebar-char-img { max-height: 42vh; object-position: top; }
+
+/* Barras de HP / MP / Fome. No desktop (coluna de 256px) ficam como sempre: só a
+   sigla dentro da barra. No celular ganham um rótulo à esquerda com o nome completo
+   e a barra de fome passa a mostrar o valor. */
+.sb-bar { display: flex; align-items: center; gap: .5rem; }
+.sb-bar > div { flex: 1 1 auto; min-width: 0; }
+.sb-bar__nome { display: none; }
+body.modo-jogador #sidebar-bars { padding: .6rem .75rem !important; gap: .5rem !important; }
+body.modo-jogador .sb-bar__nome {
+    display: inline-flex; align-items: center; gap: .3rem; flex: 0 0 78px;
+    font: 700 .68rem/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #cbd5e1;
+}
+body.modo-jogador .sb-bar__nome i { width: 12px; text-align: center; font-size: .7rem; }
+body.modo-jogador .sb-bar__nome small { font-size: .55rem; color: #64748b; letter-spacing: .04em; }
+body.modo-jogador .sb-bar > div { height: 1.25rem !important; margin-top: 0 !important; }
+body.modo-jogador .sb-bar > div > .absolute.inset-0 { font-size: .68rem !important; }
+body.modo-jogador .sb-bar > div > .absolute.inset-0 > span:first-child { display: none; } /* a sigla já está no rótulo */
+body.modo-jogador .sb-bar > div > .absolute.inset-0 > span:last-child { margin-left: auto; }
+body.modo-jogador .sb-bar__texto { display: flex !important; }
 body.modo-jogador #main-sidebar > .flex-1 { min-height: 340px; }
 body.modo-jogador #hub-log-container { min-height: 180px; }
 
@@ -2160,15 +2192,58 @@ body.modo-jogador #painel-fichas-content #editor-anotacoes { min-height: 40vh; }
 body.modo-jogador #mochila-layout-wrapper,
 body.modo-jogador #skill-layout-wrapper,
 body.modo-jogador #equip-layout-wrapper,
-body.modo-jogador #constelacao-layout-wrapper { flex-direction: column !important; height: auto !important; gap: 1rem !important; }
+body.modo-jogador #constelacao-layout-wrapper,
+body.modo-jogador #crafting-layout-wrapper,
+body.modo-jogador #extracao-layout-wrapper { flex-direction: column !important; height: auto !important; gap: 1rem !important; }
 body.modo-jogador #mochila-layout-wrapper > div,
 body.modo-jogador #skill-layout-wrapper > div,
 body.modo-jogador #equip-layout-wrapper > div,
-body.modo-jogador #constelacao-layout-wrapper > div { width: 100% !important; height: auto !important; padding-top: 0 !important; flex: none !important; min-height: 0 !important; }
+body.modo-jogador #constelacao-layout-wrapper > div,
+body.modo-jogador #crafting-layout-wrapper > div,
+body.modo-jogador #extracao-layout-wrapper > div { width: 100% !important; height: auto !important; padding-top: 0 !important; flex: none !important; min-height: 0 !important; }
 body.modo-jogador #mochila-layout-wrapper h2,
 body.modo-jogador #skill-layout-wrapper h2,
 body.modo-jogador #equip-layout-wrapper h2,
-body.modo-jogador #constelacao-layout-wrapper h2 { font-size: 1.25rem !important; }
+body.modo-jogador #constelacao-layout-wrapper h2,
+body.modo-jogador #crafting-layout-wrapper h2,
+body.modo-jogador #extracao-layout-wrapper h2 { font-size: 1.25rem !important; }
+body.modo-jogador #mochila-layout-wrapper h2 i,
+body.modo-jogador #crafting-layout-wrapper h2 i,
+body.modo-jogador #extracao-layout-wrapper h2 i,
+body.modo-jogador #constelacao-layout-wrapper h2 i { margin-right: .5rem !important; }
+
+/* Mochila (celular): cabeçalho e filtros em coluna, sem nada centralizado "solto".
+   Busca na largura toda; "Ordem" vira rótulo + select lado a lado, sem quebrar. */
+body.modo-jogador #mochila-layout-wrapper > div:first-child > .flex.justify-between { flex-wrap: wrap; gap: .5rem; align-items: center !important; }
+body.modo-jogador #mochila-weight-tracker { padding: .35rem .7rem !important; margin-left: auto; }
+body.modo-jogador #mochila-weight-tracker span { font-size: .72rem !important; letter-spacing: .08em !important; }
+body.modo-jogador #mochila-advanced-controls > .flex > .flex:first-child { flex-direction: column !important; align-items: stretch !important; gap: .6rem !important; padding: .6rem !important; }
+body.modo-jogador #mochila-advanced-controls > .flex > .flex:first-child > .flex.items-center { display: flex; width: 100%; gap: .5rem !important; }
+body.modo-jogador #mochila-advanced-controls > .flex > .flex:first-child > .flex.items-center > span { white-space: nowrap; flex-shrink: 0; }
+body.modo-jogador #mochila-advanced-controls > .flex > .flex:first-child > .flex.items-center > select { flex: 1 1 auto; min-width: 0; padding-top: .5rem !important; padding-bottom: .5rem !important; }
+body.modo-jogador #mochila-advanced-controls input[type="text"] { padding-top: .6rem !important; padding-bottom: .6rem !important; }
+body.modo-jogador #mochila-advanced-controls .hide-scroll { flex-wrap: wrap; gap: .4rem !important; }
+body.modo-jogador #mochila-advanced-controls .hide-scroll > button { flex: 1 1 auto; padding: .55rem .6rem !important; }
+
+/* Oficina de Criação e Extração (celular): tudo em coluna — filtros, grade e depois
+   a bancada/painel de detalhes, cada bloco na largura toda. */
+body.modo-jogador #craft-recipe-list { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
+body.modo-jogador #crafting-layout-wrapper .overflow-y-auto:has(> #craft-recipe-list),
+body.modo-jogador #extracao-layout-wrapper .overflow-y-auto:has(> #extracao-grid) { max-height: 56vh; min-height: 220px; padding: .7rem !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+body.modo-jogador #extracao-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .6rem !important; }
+body.modo-jogador #craft-bench-panel,
+body.modo-jogador #extracao-layout-wrapper > div:last-child > div { min-height: 260px; height: auto !important; }
+body.modo-jogador #craft-bench-panel .overflow-y-auto,
+body.modo-jogador #extracao-detalhes-panel .overflow-y-auto { max-height: none !important; }
+body.modo-jogador #extracao-detalhes-panel { height: auto !important; }
+body.modo-jogador #crafting-layout-wrapper .hide-scroll,
+body.modo-jogador #craft-profession-tabs { flex-wrap: wrap; gap: .4rem !important; }
+body.modo-jogador #craft-profession-tabs > button { flex: 1 1 auto; justify-content: center; padding: .55rem .6rem !important; }
+
+/* Painel de Ficha (celular): galeria de aparências em grade fluida, sem rolagem interna */
+body.modo-jogador #painel-fichas-content .h-40:has(#image-upload-grid) { flex-direction: column; height: auto !important; }
+body.modo-jogador #painel-fichas-content .h-40:has(#image-upload-grid) > .w-32 { width: 100%; height: 11rem; }
+body.modo-jogador #image-upload-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); overflow: visible; max-height: none; }
 
 /* Mochila e Habilidades: grade com rolagem própria, cartões grandes e legíveis */
 /* Mochila: 2 cartões por linha (o dobro do tamanho), área de rolagem alta */
@@ -2196,8 +2271,13 @@ body.modo-jogador #equip-selector-panel { height: auto !important; }
 body.modo-jogador #canvas-wrapper { height: 62vh !important; min-height: 380px; touch-action: none; }
 body.modo-jogador #const-bonuses-list { max-height: 40vh; }
 
-/* Mapa Mundi: cabeçalho enxuto, mapa ocupando a tela, legenda discreta embaixo */
-body.modo-jogador #mapa-movimento-content { padding: .5rem !important; display: flex; flex-direction: column; }
+/* Mapa Mundi: cabeçalho enxuto, mapa ocupando a tela, legenda discreta embaixo.
+   BUG CORRIGIDO: a regra antiga era `#mapa-movimento-content { display:flex }` sem
+   condição — por ter id, vencia a classe `.hidden` do Tailwind e a aba do mapa
+   (um retângulo escuro vazio, #map-player-container) aparecia no fim de TODAS as
+   abas do modo jogador. Agora só vale quando a aba está realmente ativa. */
+body.modo-jogador #mapa-movimento-content.hidden { display: none !important; }
+body.modo-jogador #mapa-movimento-content:not(.hidden) { padding: .5rem !important; display: flex; flex-direction: column; }
 body.modo-jogador #mapa-movimento-content > .flex.justify-between { margin-bottom: .5rem !important; padding-bottom: .4rem !important; align-items: flex-start !important; }
 body.modo-jogador #mapa-movimento-content h2 { font-size: 1.1rem !important; }
 body.modo-jogador #mapa-movimento-content > .flex.justify-between p { display: none; }
