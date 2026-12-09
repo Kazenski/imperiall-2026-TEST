@@ -156,7 +156,13 @@ function ligarListeners() {
     });
 
     els.btnRecolher?.addEventListener('click', () => definirRecolhida(!document.body.classList.contains('kz-nav-recolhida')));
+    // Botão ☰ do topo: no desktop recolhe/expande a sidebar (trilho de ícones);
+    // em telas estreitas abre/fecha a sidebar sobreposta.
     els.btnMenu?.addEventListener('click', () => {
+        if (window.innerWidth >= 1024) {
+            definirRecolhida(!document.body.classList.contains('kz-nav-recolhida'));
+            return;
+        }
         const aberta = document.body.classList.toggle('kz-nav-movel-aberta');
         els.backdrop?.classList.toggle('hidden', !aberta);
     });

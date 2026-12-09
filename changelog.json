@@ -1,8 +1,98 @@
 {
-  "geradoEm": "2026-12-09T13:49:38+00:00",
-  "versaoAtual": "2.10.0",
-  "totalEntradas": 15,
+  "geradoEm": "2026-12-09T14:16:33+00:00",
+  "versaoAtual": "2.10.1",
+  "totalEntradas": 16,
   "entradas": [
+    {
+      "versao": "2.10.1",
+      "data": "2026-12-09",
+      "autor": "",
+      "escopo": "Login automático (Google One Tap, opcional por variável), personagem padrão, botão ☰ do topo funcional e rodada de correções do modo jogador (riscos na constelação, mochila mais densa, Grimório de Vínculos, nome no cabeçalho). **PATCH**.",
+      "arquivos": [
+        "js/core/oneTap.js (novo), js/main.js, js/core/navegacao.js, js/mobile/modoJogador.js, tools/build_config.js, style.css, DEPLOY.md, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`js/core/oneTap.js`: Google One Tap sobre `supabase.auth.signInWithIdToken` (nonce SHA-256, `auto_select`, FedCM). Só age se `GOOGLE_CLIENT_ID` estiver no build (`tools/build_config.js` → `config.js`); instruções em `DEPLOY.md`. Chamado quando não há sessão (`main.js`). A sessão do Supabase já persistia — quem entrou uma vez continua logado ao reabrir."
+                ],
+                [
+                  "li",
+                  "Personagem padrão: além de restaurar o último usado (`personagemAtivoId`), jogador com **um único personagem** entra já com ele selecionado."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Corrigido",
+          "chave": "corrigido",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Botão ☰ do topo não fazia nada**: `.kz-iconbtn { display:inline-flex }` vencia o `display:none` do desktop, então ele aparecia sem função. Agora tem função nas duas situações: no desktop recolhe/expande a sidebar (trilho de ícones, fica dourado quando recolhida); em telas estreitas abre a sidebar sobreposta."
+                ],
+                [
+                  "li",
+                  "**Constelação (modo jogador) — \"riscos\"**: a regra `#content-container svg { height:auto }` achatava o `#connections-svg` (800×800) para ~150 px, jogando as linhas para o topo com os nós no lugar certo. SVGs de desenho (constelação, arena, mapa) ficam fora da regra."
+                ],
+                [
+                  "li",
+                  "**Modo jogador — cabeçalho** mostrava sempre \"Escolha um personagem\": lia `selectedCharacterData.nome` em vez de `.ficha.nome`. Agora atualiza por evento `kz:personagem` (disparado em `updateGlobalBars`), sem depender de timer curto."
+                ],
+                [
+                  "li",
+                  "**Mochila (modo jogador)**: 3 cartões por linha (ícones ~15% menores), rótulos/badges reduzidos, área de rolagem `calc(100dvh − 300px)` (mín. 60vh) → mais itens visíveis."
+                ],
+                [
+                  "li",
+                  "**Meus Pets / Grimório de Vínculos (modo jogador)**: a grade `h-[800px]` deixava a lista com 800 px vazios e o botão lá embaixo. Agora lista com altura natural (máx. 40vh), botão logo abaixo, detalhe na largura toda e rolagem automática até ele ao tocar num vínculo — mesma receita da Arma Espiritual/Mochila."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Sem harness visual nesta rodada (ajustes de CSS do modo jogador e lógica de login); validar no staging/celular."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Login automático (Google One Tap, opcional por variável), personagem padrão…"
+    },
     {
       "versao": "2.10.0",
       "data": "2026-12-09",

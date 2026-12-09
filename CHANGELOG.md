@@ -2,6 +2,27 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.10.1] — 2026-12-09
+### Escopo
+Login automático (Google One Tap, opcional por variável), personagem padrão, botão ☰ do topo funcional e rodada de correções do modo jogador (riscos na constelação, mochila mais densa, Grimório de Vínculos, nome no cabeçalho). **PATCH**.
+
+### Adicionado
+- `js/core/oneTap.js`: Google One Tap sobre `supabase.auth.signInWithIdToken` (nonce SHA-256, `auto_select`, FedCM). Só age se `GOOGLE_CLIENT_ID` estiver no build (`tools/build_config.js` → `config.js`); instruções em `DEPLOY.md`. Chamado quando não há sessão (`main.js`). A sessão do Supabase já persistia — quem entrou uma vez continua logado ao reabrir.
+- Personagem padrão: além de restaurar o último usado (`personagemAtivoId`), jogador com **um único personagem** entra já com ele selecionado.
+
+### Corrigido
+- **Botão ☰ do topo não fazia nada**: `.kz-iconbtn { display:inline-flex }` vencia o `display:none` do desktop, então ele aparecia sem função. Agora tem função nas duas situações: no desktop recolhe/expande a sidebar (trilho de ícones, fica dourado quando recolhida); em telas estreitas abre a sidebar sobreposta.
+- **Constelação (modo jogador) — "riscos"**: a regra `#content-container svg { height:auto }` achatava o `#connections-svg` (800×800) para ~150 px, jogando as linhas para o topo com os nós no lugar certo. SVGs de desenho (constelação, arena, mapa) ficam fora da regra.
+- **Modo jogador — cabeçalho** mostrava sempre "Escolha um personagem": lia `selectedCharacterData.nome` em vez de `.ficha.nome`. Agora atualiza por evento `kz:personagem` (disparado em `updateGlobalBars`), sem depender de timer curto.
+- **Mochila (modo jogador)**: 3 cartões por linha (ícones ~15% menores), rótulos/badges reduzidos, área de rolagem `calc(100dvh − 300px)` (mín. 60vh) → mais itens visíveis.
+- **Meus Pets / Grimório de Vínculos (modo jogador)**: a grade `h-[800px]` deixava a lista com 800 px vazios e o botão lá embaixo. Agora lista com altura natural (máx. 40vh), botão logo abaixo, detalhe na largura toda e rolagem automática até ele ao tocar num vínculo — mesma receita da Arma Espiritual/Mochila.
+
+### Arquivos tocados
+- js/core/oneTap.js (novo), js/main.js, js/core/navegacao.js, js/mobile/modoJogador.js, tools/build_config.js, style.css, DEPLOY.md, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Sem harness visual nesta rodada (ajustes de CSS do modo jogador e lógica de login); validar no staging/celular.
+
 ## [v2.10.0] — 2026-12-09
 ### Escopo
 **Fase D (parte 1) — vitrines padronizadas com URL por item.** Deuses, NPCs Importantes, Bestiário, Raças, Classes e Subclasses deixam de usar seletor: carregam a **lista completa** numa grade de cartões iguais, com busca e chips de grupo; clicar abre o detalhe no lugar e a URL passa a apontar para o item (`/mundo/deuses/<id>`, `/manual/racas/<id>`…), com "Copiar link" e anterior/próximo. A busca Ctrl+K passa a encontrar NPCs, criaturas, deuses, raças, classes e subclasses. Sem mudança no banco. **MINOR**.

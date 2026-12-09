@@ -104,16 +104,20 @@ function montarShell() {
     });
     header.querySelector('#mj-btn-sair').addEventListener('click', () => document.getElementById('btn-logout')?.click());
 
-    // Nome do personagem no cabeçalho acompanha o seletor da aba Início
+    // Nome do personagem no cabeçalho: atualiza quando o personagem muda (evento disparado
+    // por updateGlobalBars no main.js) e, por segurança, num intervalo lento.
     document.getElementById('character-select')?.addEventListener('change', atualizarCabecalho);
-    setInterval(atualizarCabecalho, 1500);
+    document.addEventListener('kz:personagem', atualizarCabecalho);
+    setInterval(atualizarCabecalho, 4000);
+    atualizarCabecalho();
 
     // No celular o painel de detalhes fica ABAIXO da grade: ao tocar num item,
-    // habilidade ou slot de equipamento, rola até ele.
+    // habilidade, slot de equipamento ou vínculo (pet), rola até ele.
     const PAINEIS = [
         ['#inventory-grid', '#right-panel-wrapper'],
         ['#grid-learned, #grid-possible', '#right-skill-panel'],
         ['#doll-grid-left, #doll-grid-right', '#equip-selector-panel'],
+        ['#pet-list-container', '#pet-details-container'],
     ];
     document.getElementById('content-container')?.addEventListener('click', (e) => {
         if (!ativo) return;
@@ -130,8 +134,10 @@ function montarShell() {
 
 function atualizarCabecalho() {
     if (!els.char) return;
+    // selectedCharacterData é { ficha, raca, classe… }: o nome está em ficha.nome
+    // (antes lia d.nome e o cabeçalho ficava sempre em "Escolha um personagem").
     const d = globalState.selectedCharacterData;
-    const nome = d?.nome || d?.nomePersonagem || '';
+    const nome = d?.ficha?.nome || d?.nome || '';
     const txt = nome ? nome : 'Escolha um personagem';
     if (els.char.textContent !== txt) els.char.textContent = txt;
 }

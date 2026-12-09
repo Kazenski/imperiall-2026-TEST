@@ -14,6 +14,14 @@ com `SUPABASE_URL` / `SUPABASE_ANON_KEY` do ambiente e `window.__APP_ENV__`/`__A
 Hoje Production e Preview apontam para o mesmo projeto Supabase (`imperiall-2027`); se um dia
 quiser um banco de staging separado, basta trocar as variáveis do **Preview** no painel.
 
+**Login automático (Google One Tap)** — opcional. Defina a variável `GOOGLE_CLIENT_ID` no Vercel
+(Production e Preview) com o *Client ID* OAuth usado no provedor Google do Supabase
+(Authentication → Providers → Google → Client ID). No Google Cloud Console, esse client precisa ter
+`https://imperiallworld.com` e `https://staging.imperiallworld.com` em **Authorized JavaScript
+origins**. Com isso, quem já está logado no Google entra no site sem clicar (`js/core/oneTap.js`);
+sem a variável, nada muda (fica o botão "Entrar com Google"). A sessão do Supabase já é persistida:
+quem entrou uma vez continua logado ao reabrir o site.
+
 ---
 
 ## Fluxo do dia a dia

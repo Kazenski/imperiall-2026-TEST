@@ -2182,7 +2182,8 @@ h1, h2, h3, h4, h5, h6, .rpg-title { font-family: 'Cinzel', serif; }
     position: relative; z-index: 50;
 }
 .kz-topbar__espaco { flex: 1 1 auto; }
-.kz-topbar__menu { display: none; }
+/* ☰: no desktop recolhe/expande a sidebar; no celular abre a sidebar sobreposta */
+body.kz-nav-recolhida .kz-topbar__menu { color: var(--kz-accent); border-color: rgb(var(--c-amber-500) / .5); }
 .kz-iconbtn {
     width: 38px; height: 38px; border-radius: var(--kz-raio); border: 1px solid var(--kz-border-2);
     background: transparent; color: var(--kz-muted); display: inline-flex; align-items: center; justify-content: center;
@@ -2319,7 +2320,6 @@ body.kz-gaveta-aberta #main-sidebar.kz-gaveta { width: var(--kz-gaveta-w); borde
     body.kz-gaveta-aberta #main-sidebar.kz-gaveta { transform: translateX(0); }
 }
 @media (max-width: 1023px) {
-    .kz-topbar__menu { display: inline-flex; }
     .kz-breadcrumb { display: none; }
     .kz-busca { min-width: 0; padding: 0 .6rem; }
     .kz-busca__texto, .kz-busca__kbd { display: none; }
@@ -2521,10 +2521,13 @@ body.modo-jogador #main-sidebar > .flex-1 { min-height: 340px; }
 body.modo-jogador #hub-log-container { min-height: 180px; }
 
 /* Conteúdo das abas: não deixa nada estourar a largura do celular */
+/* BUG CORRIGIDO: `svg { height: auto }` achatava o SVG das linhas da constelação
+   (#connections-svg, 800×800 por CSS) para ~150 px: os nós ficavam no lugar e as linhas
+   iam para o topo ("riscos"). Os SVGs de desenho (constelação, arena, mapa) ficam de fora. */
 body.modo-jogador #content-container img,
-body.modo-jogador #content-container svg,
 body.modo-jogador #content-container canvas,
 body.modo-jogador #content-container video { max-width: 100%; height: auto; }
+body.modo-jogador #content-container svg:not(#connections-svg):not(#canvas-wrapper svg):not(#arena-content svg):not(.leaflet-container svg) { max-width: 100%; height: auto; }
 body.modo-jogador #content-container table { display: block; max-width: 100%; overflow-x: auto; }
 body.modo-jogador #content-container .tab-content { height: auto !important; min-height: 100%; }
 body.modo-jogador #content-container [class*="min-w-["] { min-width: 0 !important; }
@@ -2657,12 +2660,13 @@ body.modo-jogador #image-upload-grid { grid-template-columns: repeat(auto-fill, 
 
 /* Mochila e Habilidades: grade com rolagem própria, cartões grandes e legíveis */
 /* Mochila: 2 cartões por linha (o dobro do tamanho), área de rolagem alta */
-body.modo-jogador #inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: .8rem !important; }
+/* Mochila: 3 cartões por linha (ícones ~15% menores que antes) e área de rolagem maior */
+body.modo-jogador #inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .55rem !important; }
 body.modo-jogador #grid-learned,
 body.modo-jogador #grid-possible { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .6rem !important; }
-body.modo-jogador #mochila-layout-wrapper .overflow-y-auto:has(> #inventory-grid) { max-height: 72vh; min-height: 320px; padding: .7rem !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+body.modo-jogador #mochila-layout-wrapper .overflow-y-auto:has(> #inventory-grid) { max-height: calc(100dvh - 300px); min-height: 60vh; padding: .55rem !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
 body.modo-jogador #skill-layout-wrapper .overflow-y-auto:has(> #grid-learned) { max-height: 56vh; min-height: 220px; padding: .6rem !important; }
-body.modo-jogador #inventory-grid > * { min-height: 170px; }
+body.modo-jogador #inventory-grid > * { min-height: 0; }
 body.modo-jogador #grid-learned > *,
 body.modo-jogador #grid-possible > * { min-height: 92px; }
 body.modo-jogador #right-panel-wrapper,
@@ -2702,17 +2706,27 @@ body.modo-jogador #mapa-movimento-content .h-\[700px\] > .absolute.top-4 > div {
 body.modo-jogador .leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; }
 /* Mochila (celular): nome do item sob o cartão, ações sempre visíveis (não existe hover no toque) */
 body.modo-jogador #inventory-grid .inventory-slot::after {
-    content: attr(title); display: block; margin-top: .35rem; text-align: center;
-    font: 700 12px/1.25 'Inter', sans-serif; color: rgb(var(--c-slate-200)); letter-spacing: .02em; padding: 0 2px;
-    height: 2.6em; overflow: hidden;
+    content: attr(title); display: block; margin-top: .3rem; text-align: center;
+    font: 700 10.5px/1.2 'Inter', sans-serif; color: rgb(var(--c-slate-200)); letter-spacing: .01em; padding: 0 2px;
+    height: 2.4em; overflow: hidden;
 }
 body.modo-jogador #inventory-grid .slot-actions {
     /* ancorado ao quadrado da imagem: acima do bloco do nome (até 2 linhas) */
-    opacity: 1 !important; top: auto !important; left: .4rem !important; bottom: 42px !important;
-    transform: none !important; gap: .4rem !important; padding: .3rem .4rem !important; background: rgb(var(--c-slate-950) / .75) !important;
+    opacity: 1 !important; top: auto !important; left: .3rem !important; bottom: 36px !important;
+    transform: none !important; gap: .3rem !important; padding: .25rem .3rem !important; background: rgb(var(--c-slate-950) / .75) !important;
 }
-body.modo-jogador #inventory-grid .btn-action-icon { font-size: 15px; padding: 4px 6px; }
+body.modo-jogador #inventory-grid .btn-action-icon { font-size: 13px; padding: 3px 5px; }
 body.modo-jogador #inventory-grid .inventory-slot:hover { transform: none; }
-body.modo-jogador #inventory-grid .inventory-slot > div > div.absolute.top-1.left-1 { width: 22px; height: 22px; font-size: 11px !important; }
-body.modo-jogador #inventory-grid .inventory-slot .absolute.bottom-1.right-1 { font-size: 12px !important; padding: 3px 7px !important; }
+body.modo-jogador #inventory-grid .inventory-slot > div > div.absolute.top-1.left-1 { width: 20px; height: 20px; font-size: 10px !important; }
+body.modo-jogador #inventory-grid .inventory-slot .absolute.bottom-1.right-1 { font-size: 11px !important; padding: 2px 6px !important; }
+
+/* Meus Pets (Grimório de Vínculos): mesma receita das outras abas de 2 colunas —
+   lista em cima com altura natural, detalhe embaixo na largura toda. */
+body.modo-jogador #meus-pets-content .h-\[800px\] { height: auto !important; gap: 1rem !important; }
+body.modo-jogador #meus-pets-content .h-\[800px\] > aside { height: auto !important; padding: 1rem !important; }
+body.modo-jogador #pet-list-container { flex: none !important; max-height: 40vh; min-height: 0; margin-bottom: .75rem !important; }
+body.modo-jogador #pet-list-container > p { margin-top: 1rem !important; }
+body.modo-jogador #pet-details-container { min-height: 320px; padding: 1rem !important; }
+body.modo-jogador #pet-details-container > .h-full { min-height: 260px; }
+body.modo-jogador .pet-list-item { padding: .6rem .7rem; }
 body.modo-jogador #mochila-layout-wrapper .hide-scroll { flex-wrap: wrap; }

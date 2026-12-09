@@ -7,6 +7,7 @@ import { iniciarModoJogador, restaurarModoJogador } from './mobile/modoJogador.j
 import { ROTAS, MENUS, rotaPorId, rotaPorPath, resolverPath, pathDaRota, normalizarPath, podeAcessar, grupoDoTopo } from './core/rotas.js';
 import { montarNavegacao, marcarRotaAtiva, atualizarNavegacao, atualizarBotaoPersonagem, ligarBotoesDeTema } from './core/navegacao.js';
 import { montarPaleta, registrarFonte } from './core/paleta.js';
+import { iniciarOneTap } from './core/oneTap.js';
 
 // As telas NÃO são mais importadas aqui: js/core/rotas.js descreve cada uma e o
 // roteador abaixo faz import() dinâmico na primeira visita (site mais leve no boot).
@@ -444,6 +445,10 @@ onAuthStateChanged(auth, async (user) => {
         globalState.cache.all_personagens.clear();
         rotaAtual = null;
         grupoMenuAtual = null;
+
+        // Sem sessão: oferece o Google One Tap (entra sozinho se já estiver logado no Google).
+        // Só age se GOOGLE_CLIENT_ID estiver configurado no build; senão, fica o botão.
+        iniciarOneTap({ aoFalhar: (e) => console.warn('[Auth] One Tap:', e?.message || e) });
     }
 });
 
@@ -703,10 +708,16 @@ async function carregarPersonagensNoSeletor(user) {
         select.add(new Option(`${c.nome} (${c.jogador || '???'})`, c.id));
     });
 
+    // Personagem padrão: o último usado neste navegador; se não houver (ou sumiu) e o
+    // jogador tem um único personagem, já entra com ele.
     const lastId = localStorage.getItem('personagemAtivoId');
-    if (lastId && globalState.cache.personagens.has(lastId)) {
-        select.value = lastId;
-        await handleCharacterSelect(lastId);
+    let escolhido = (lastId && globalState.cache.personagens.has(lastId)) ? lastId : '';
+    if (!escolhido && !globalState.isAdmin && globalState.cache.personagens.size === 1) {
+        escolhido = [...globalState.cache.personagens.keys()][0];
+    }
+    if (escolhido) {
+        select.value = escolhido;
+        await handleCharacterSelect(escolhido);
     } else {
         handleCharacterSelect("");
     }
@@ -776,6 +787,7 @@ function handleCharacterSelect(id) {
 // --- BARRAS GLOBAIS DE STATUS (LATERAL) ---
 window.updateGlobalBars = function () {
     atualizarBotaoPersonagem();
+    document.dispatchEvent(new CustomEvent('kz:personagem', { detail: { id: globalState.selectedCharacterId } }));
     const charId = globalState.selectedCharacterId;
     if (!charId || !globalState.selectedCharacterData || !globalState.selectedCharacterData.ficha) {
         document.getElementById('sidebar-char-name').textContent = 'Selecione um Aventureiro';
