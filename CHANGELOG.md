@@ -2,6 +2,27 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.8.0] — 2026-12-09
+### Escopo
+**Fase B da reestruturação — navegação nova.** Sai o trio "nav superior com 7 botões + coluna do personagem (256 px) + sub-menu (192 px)". Entra uma **sidebar única** com seções em sanfona (Início, O Mundo, Manual e Regras, Minha Ficha, Ao Jogador, Ao Mestre, Painel Admin, Novidades), recolhível para um trilho de ícones; o painel do personagem (foto, HP/MP, Hub/chat, dados, sessão) vira uma **gaveta à direita** (aberta por padrão nas telas da ficha, recolhida nas demais); **busca Ctrl+K** para ir a qualquer tela; **breadcrumb** no topo. Dash Mestre: Ensinar Habilidades já filtra pela classe do alvo. Sem mudança no banco. **MINOR**.
+
+### Adicionado
+- `js/core/navegacao.js`: monta a sidebar a partir de `rotas.js`/`MENUS` só com o que o papel pode abrir; seções abertas, sidebar recolhida e preferência da gaveta (`auto`/`aberta`/`fechada`) ficam em `localStorage`; marca a rota ativa, abre a seção dela e atualiza o breadcrumb; botão do personagem no topo (nome + foto) abre/fecha a gaveta. Em telas < 1024 px a sidebar vira menu hambúrguer sobreposto; < 1280 px a gaveta sobrepõe o conteúdo (com fundo escurecido e Esc para fechar).
+- `js/core/paleta.js`: paleta **Ctrl+K** (ou botão Buscar). Busca por nome, grupo e caminho ignorando acentos; ↑↓ Enter Esc; respeita papel. `registrarFonte()` deixa a fase D acrescentar NPCs, itens etc.
+- `index.html`: topo novo (`.kz-topbar`: marca → breadcrumb → busca → relógio do mundo → personagem → modo jogador → sair), `#kz-sidebar`, `#kz-backdrop`, `#kz-paleta`; `#main-sidebar` movido para a direita como `.kz-gaveta` com botão de recolher.
+- `style.css`: componentes `kz-*` com **variáveis `--kz-*`** (fundo, superfícies, bordas, texto, acento, Mestre, Admin) — a fase C troca o tema redefinindo essas variáveis. Seções Mestre/Admin com acento vermelho/roxo.
+- **Dash Mestre → Ensinar Habilidades**: ao escolher o Foco Divino, o filtro de classe já vem na classe do personagem (pode ser alterado à mão; reaplica só quando o alvo muda).
+
+### Alterado
+- `main.js`: `sincronizarMenu` delega a `marcarRotaAtiva`; `aplicarLayout` usa classes `kz-layout-*` (a sidebar fica visível também no Início — antes sumia e só o topo navegava); `setMasterContext`/`openFichaPersonagemMenu` continuam como atalhos de compatibilidade; removida a manipulação dos botões `.master-nav-btn`.
+- `#sub-menu-bar` deixa de existir (regras CSS antigas mantidas inertes).
+
+### Arquivos tocados
+- js/core/navegacao.js (novo), js/core/paleta.js (novo), js/main.js, js/aoMestre/comandosDashMestre.js, index.html, style.css, AGENTS.md, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local (papel admin simulado): sidebar com 6 seções e 62 itens, item ativo e breadcrumb "O Mundo › Os Deuses" em `/mundo/deuses`; menu hambúrguer e fundo escurecido em 1000 px; Ctrl+K com "cad" lista Cad. Itens/Monstros/NPCs/Sets com acento de Mestre; gaveta abre sobreposta à direita com o painel do personagem completo. Console sem erros.
+
 ## [v2.7.0] — 2026-12-09
 ### Escopo
 **Fase A da reestruturação**: cada tela ganha **URL real** (History API) e os módulos passam a ser **carregados sob demanda**. O site continua um único `index.html` (o chat/Hub, o personagem ativo e os caches não recarregam entre telas), mas agora `/mundo/deuses`, `/ficha/mochila`, `/mestre/dash`… abrem direto, o voltar/avançar do navegador funciona e o boot baixa só o núcleo (antes: 56 módulos, ~1,8 MB de JS, importados de uma vez). Sem mudança no banco. **MINOR**.

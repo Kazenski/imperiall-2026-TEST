@@ -74,60 +74,171 @@
 
     <div id="app-view" class="hidden flex-col h-full w-full">
 
-        <nav id="global-top-nav"
-            class="bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 h-16 shrink-0 shadow-md relative z-50">
-            <div class="flex items-center gap-8 h-full">
-                <div class="font-cinzel text-xl font-bold text-amber-500 tracking-wider drop-shadow-md">
-                    PAINEL UNIFICADO
-                </div>
-
-                <div class="hidden md:flex items-center gap-2 h-full py-3">
-                    <button onclick="window.showTab('inicio-content')"
-                        class="master-nav-btn px-4 py-2 bg-slate-800 hover:bg-amber-600 border border-slate-700 hover:border-amber-500 rounded text-slate-300 hover:text-black transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">Início</button>
-                    <button
-                        class="master-nav-btn px-4 py-2 bg-slate-800 hover:bg-amber-600 border border-slate-700 hover:border-amber-500 rounded text-slate-300 hover:text-black transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">O
-                        Mundo</button>
-                    <button
-                        class="master-nav-btn px-4 py-2 bg-slate-800 hover:bg-amber-600 border border-slate-700 hover:border-amber-500 rounded text-slate-300 hover:text-black transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">Manual
-                        e Regras</button>
-                    <button
-                        class="master-nav-btn px-4 py-2 bg-slate-800 hover:bg-amber-600 border border-slate-700 hover:border-amber-500 rounded text-slate-300 hover:text-black transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">Ao
-                        Mestre</button>
-                    <button
-                        class="master-nav-btn hidden px-4 py-2 bg-slate-800 hover:bg-purple-600 border border-slate-700 hover:border-purple-500 rounded text-slate-300 hover:text-white transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">Painel
-                        Admin</button>
-                    <button
-                        class="master-nav-btn px-4 py-2 bg-amber-600 hover:bg-amber-500 border border-amber-500 rounded text-black transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">Ao
-                        Jogador</button>
-                    <button
-                        class="master-nav-btn px-4 py-2 bg-slate-800 hover:bg-amber-600 border border-slate-700 hover:border-amber-500 rounded text-slate-300 hover:text-black transition-all text-[10px] font-bold uppercase tracking-widest shadow-sm">Atualizações</button>
-                </div>
-            </div>
-
-            <div class="flex items-center h-full py-2">
-                <div id="header-world-widget" class="hidden mr-4 pr-4 border-r border-slate-700 my-2"></div>
-                <button id="btn-modo-jogador" title="Versão para jogar pelo celular: só a sua ficha"
-                    class="mr-3 bg-slate-800 hover:bg-amber-600 border border-slate-700 hover:border-amber-500 text-slate-300 hover:text-black px-4 py-2 rounded text-[10px] uppercase font-bold tracking-widest transition shadow-sm"><i
-                        class="fas fa-mobile-screen-button mr-1"></i> Modo jogador</button>
-                <button id="btn-logout"
-                    class="bg-red-900/20 hover:bg-red-600 border border-red-900/50 hover:border-red-500 text-red-400 hover:text-white px-5 py-2 rounded text-[10px] uppercase font-bold tracking-widest transition shadow-sm">Sair</button>
-            </div>
+        <nav id="global-top-nav" class="kz-topbar" aria-label="Barra superior">
+            <button type="button" id="kz-btn-menu" class="kz-iconbtn kz-topbar__menu" title="Menu" aria-label="Abrir menu"><i class="fas fa-bars"></i></button>
+            <a href="/" class="kz-brand" data-rota="inicio" title="Início">
+                <i class="fas fa-dragon"></i><span class="kz-brand__nome">Imperiall</span>
+            </a>
+            <div id="kz-breadcrumb" class="kz-breadcrumb" aria-label="Você está em"></div>
+            <div class="kz-topbar__espaco"></div>
+            <button type="button" id="kz-btn-busca" class="kz-busca" title="Buscar uma tela (Ctrl+K)">
+                <i class="fas fa-search"></i><span class="kz-busca__texto">Buscar…</span><kbd class="kz-busca__kbd">Ctrl K</kbd>
+            </button>
+            <div id="header-world-widget" class="hidden kz-topbar__mundo"></div>
+            <button type="button" id="kz-btn-personagem" class="kz-persona" title="Painel do personagem (HP, MP, chat, dados)" aria-expanded="false" aria-controls="main-sidebar">
+                <img id="kz-persona-img" src="https://placehold.co/80x80/0f172a/d4af37?text=%20" alt="" class="kz-persona__img">
+                <span id="kz-persona-nome" class="kz-persona__nome">Personagem</span>
+                <i class="fas fa-chevron-left kz-persona__seta"></i>
+            </button>
+            <button type="button" id="btn-modo-jogador" class="kz-iconbtn" title="Modo jogador: versão para jogar pelo celular, só a sua ficha" aria-label="Modo jogador"><i class="fas fa-mobile-screen-button"></i></button>
+            <button type="button" id="btn-logout" class="kz-iconbtn kz-iconbtn--sair" title="Sair" aria-label="Sair"><i class="fas fa-right-from-bracket"></i></button>
         </nav>
+
+        <!-- Paleta de busca (Ctrl+K) — js/core/paleta.js -->
+        <div id="kz-paleta" class="kz-paleta hidden" role="dialog" aria-modal="true" aria-label="Buscar tela">
+            <div class="kz-paleta__caixa">
+                <div class="kz-paleta__busca">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="kz-paleta-input" placeholder="Ir para… (ex.: mochila, deuses, cad. itens)" autocomplete="off" spellcheck="false">
+                    <kbd>Esc</kbd>
+                </div>
+                <ul id="kz-paleta-lista" class="kz-paleta__lista" role="listbox"></ul>
+                <div class="kz-paleta__dica"><kbd>↑</kbd><kbd>↓</kbd> navegar · <kbd>↵</kbd> abrir · <kbd>Esc</kbd> fechar</div>
+            </div>
+        </div>
+
 
         <div class="flex flex-1 overflow-hidden">
 
+            <aside id="kz-sidebar" class="kz-sidebar" aria-label="Menu principal">
+                <nav id="kz-sidebar-nav" class="kz-sidebar__nav custom-scroll"></nav>
+                <button type="button" id="kz-btn-recolher" class="kz-sidebar__recolher" title="Recolher / expandir menu">
+                    <i class="fas fa-angles-left kz-sidebar__recolher-icone"></i><span class="kz-sidebar__recolher-rotulo">Recolher menu</span>
+                </button>
+            </aside>
+            <div id="kz-backdrop" class="kz-backdrop hidden"></div>
+            <main id="content-container" class="flex-1 overflow-y-auto custom-scroll p-6 relative bg-slate-950">
+
+                <div id="default-view"
+                    class="h-full w-full flex flex-col items-center justify-center opacity-20 pointer-events-none select-none overflow-y-auto p-6 hidden">
+                </div>
+
+                <div id="painel-fichas-content" class="tab-content active h-full"></div>
+                <div id="rolagem-dados-content" class="tab-content hidden">
+                    <div id="log-rolagens-container" class="max-w-3xl mx-auto mt-0">
+                        <h3 class="font-cinzel text-xl mb-4 text-slate-300 border-b border-slate-700 pb-2">Log de
+                            Rolagens Completo</h3>
+                        <div id="log-lista" class="space-y-1"></div>
+                    </div>
+                </div>
+                <div id="calculadora-combate-content" class="tab-content hidden">
+                    <div class="form-field mb-4"><select id="calc-combate-habilidade-select" class="hidden"></select>
+                    </div>
+                    <p id="calc-combate-mensagem-status"></p>
+                    <div id="calc-combate-painel-calculo" class="hidden">
+                        <p id="calc-combate-valor-base"></p>
+                        <div id="calc-combate-lista-atributos"></div>
+                    </div>
+                </div>
+                <div id="minhas-habilidades-content" class="tab-content hidden"></div>
+                <div id="mochila-content" class="tab-content hidden"></div>
+                <div id="itens-equipados-content" class="tab-content h-full hidden"></div>
+                <div id="calculadora-atributos-content" class="tab-content hidden">
+                    <div id="calculator-content" class="hidden">
+                        <div id="atk-container"></div>
+                        <div id="def-container"></div>
+                        <div id="eva-container"></div>
+                    </div>
+                </div>
+                <div id="constelacao-content" class="tab-content h-full p-3 overflow-hidden hidden"></div>
+                <div id="crafting-content" class="tab-content hidden"></div>
+                <div id="extracao-content" class="tab-content hidden"></div>
+                <div id="colecao-craft-content" class="tab-content hidden"></div>
+                <div id="arma-espiritual-content" class="tab-content hidden"></div>
+                <div id="meus-pets-content" class="tab-content hidden"></div>
+                <div id="recursos-reputacao-content" class="tab-content h-full flex flex-col hidden"></div>
+                <div id="comercio-content" class="tab-content h-full flex flex-col hidden"></div>
+                <div id="mapa-movimento-content" class="tab-content h-full flex flex-col hidden">
+                    <div id="map-player-container"
+                        class="flex-grow rounded-xl border border-slate-700 overflow-hidden relative z-0"></div>
+                </div>
+                <div id="arena-combate-content" class="tab-content h-full flex flex-col hidden">
+                    <div id="arena-content" class="flex-grow w-full h-full relative z-0"></div>
+                </div>
+                <!-- Páginas de atualizações -->
+                <div id="atualizacoes-novidades-content" class="tab-content hidden h-full flex flex-col"></div>
+
+                <div id="simular-ficha-content" class="tab-content hidden h-full flex flex-col"></div>
+
+                <div id="inicio-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+
+                <!-- Páginas de visão geral do rpg -->
+                <div id="conheca-mundo-content" class="tab-content hidden h-full flex flex-col"></div>
+                <div id="os-deuses-content" class="tab-content hidden h-full flex flex-col p-0 md:p-0"></div>
+                <div id="lendas-mundo-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="npcs-geral-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="racas-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="classes-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="subclasses-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="habilidades-regras-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="profissoes-regras-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="manual-geral-content" class="tab-content hidden h-full w-full relative"></div>
+                <div id="teia-conexoes-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="bestiario-content" class="tab-content hidden h-full w-full relative"></div>
+
+                <!-- Páginas do mestre -->
+                <div id="comandos-mestre-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="comandos-dash-mestre-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="criar-historias-content"
+                    class="tab-content hidden h-full flex flex-col p-0 overflow-hidden select-none"></div>
+                <div id="cadastro-npcs-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-monstros-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-itens-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-sets-especiais-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="lore-personagens-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="drops-monstros-content" class="tab-content hidden h-full w-full relative"></div>
+                <div id="mapa-godmode-content"
+                    class="tab-content hidden h-full flex flex-col p-0 overflow-hidden relative"></div>
+
+                <!-- Páginas do admin -->
+                <div id="drops-monstros-content" class="tab-content hidden h-full w-full relative"></div>
+                <div id="backoffice-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="backups-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-constelacoes-content"
+                    class="tab-content hidden h-full flex flex-col p-0 overflow-hidden"></div>
+                <div id="cadastro-sets-especiais-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-craft-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-deuses-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-ego-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-lojas-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-noticias-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-pets-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="cadastro-reputacao-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="firebase-muda-all-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="firebase-muda-if-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <div id="gerar-tabela-xp-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+                <!-- <div id="mapa-mundial-content" class="tab-content hidden h-full flex flex-col p-0"></div> -->
+                <div id="mapa-mundial-content" class="tab-content hidden h-full flex flex-col p-0 overflow-hidden">
+                </div>
+                <div id="cadastro-users-content" class="tab-content hidden h-full flex flex-col p-0"></div>
+
+            </main>
+
             <aside id="main-sidebar"
-                class="w-64 bg-[#0a0f18] border-r border-slate-800 flex flex-col shrink-0 overflow-hidden shadow-2xl z-40 relative">
+                class="kz-gaveta w-64 bg-[#0a0f18] border-l border-slate-800 flex flex-col shrink-0 overflow-hidden shadow-2xl z-40 relative" aria-label="Painel do personagem">
 
                 <div class="flex flex-col shrink-0">
-                    <div class="p-2 bg-slate-900 border-b border-slate-800">
-                        <label for="character-select"
-                            class="block text-[9px] text-slate-500 font-bold uppercase tracking-widest mb-1">Personagem
-                            Ativo</label>
-                        <select id="character-select"
-                            class="w-full bg-slate-950 border border-slate-700 rounded text-amber-400 font-bold p-1 text-xs focus:border-amber-500 outline-none transition-colors shadow-inner">
-                            <option value="">-- Carregando... --</option>
-                        </select>
+                    <div class="p-2 bg-slate-900 border-b border-slate-800 flex items-end gap-2">
+                        <div class="flex-1 min-w-0">
+                            <label for="character-select"
+                                class="block text-[9px] text-slate-500 font-bold uppercase tracking-widest mb-1">Personagem
+                                Ativo</label>
+                            <select id="character-select"
+                                class="w-full bg-slate-950 border border-slate-700 rounded text-amber-400 font-bold p-1 text-xs focus:border-amber-500 outline-none transition-colors shadow-inner">
+                                <option value="">-- Carregando... --</option>
+                            </select>
+                        </div>
+                        <button type="button" id="kz-btn-fechar-gaveta" class="kz-iconbtn kz-gaveta__fechar" title="Recolher painel do personagem" aria-label="Recolher painel"><i class="fas fa-chevron-right"></i></button>
                     </div>
 
                     <div class="w-full bg-black relative border-b border-slate-800 shrink-0">
@@ -321,117 +432,6 @@
                     </div>
                 </div>
             </aside>
-
-            <nav id="sub-menu-bar"
-                class="w-48 bg-slate-900 border-r border-slate-800 flex flex-col items-start py-4 shrink-0 overflow-y-auto custom-scroll z-30 gap-1 shadow-2xl">
-            </nav>
-
-            <main id="content-container" class="flex-1 overflow-y-auto custom-scroll p-6 relative bg-slate-950">
-
-                <div id="default-view"
-                    class="h-full w-full flex flex-col items-center justify-center opacity-20 pointer-events-none select-none overflow-y-auto p-6 hidden">
-                </div>
-
-                <div id="painel-fichas-content" class="tab-content active h-full"></div>
-                <div id="rolagem-dados-content" class="tab-content hidden">
-                    <div id="log-rolagens-container" class="max-w-3xl mx-auto mt-0">
-                        <h3 class="font-cinzel text-xl mb-4 text-slate-300 border-b border-slate-700 pb-2">Log de
-                            Rolagens Completo</h3>
-                        <div id="log-lista" class="space-y-1"></div>
-                    </div>
-                </div>
-                <div id="calculadora-combate-content" class="tab-content hidden">
-                    <div class="form-field mb-4"><select id="calc-combate-habilidade-select" class="hidden"></select>
-                    </div>
-                    <p id="calc-combate-mensagem-status"></p>
-                    <div id="calc-combate-painel-calculo" class="hidden">
-                        <p id="calc-combate-valor-base"></p>
-                        <div id="calc-combate-lista-atributos"></div>
-                    </div>
-                </div>
-                <div id="minhas-habilidades-content" class="tab-content hidden"></div>
-                <div id="mochila-content" class="tab-content hidden"></div>
-                <div id="itens-equipados-content" class="tab-content h-full hidden"></div>
-                <div id="calculadora-atributos-content" class="tab-content hidden">
-                    <div id="calculator-content" class="hidden">
-                        <div id="atk-container"></div>
-                        <div id="def-container"></div>
-                        <div id="eva-container"></div>
-                    </div>
-                </div>
-                <div id="constelacao-content" class="tab-content h-full p-3 overflow-hidden hidden"></div>
-                <div id="crafting-content" class="tab-content hidden"></div>
-                <div id="extracao-content" class="tab-content hidden"></div>
-                <div id="colecao-craft-content" class="tab-content hidden"></div>
-                <div id="arma-espiritual-content" class="tab-content hidden"></div>
-                <div id="meus-pets-content" class="tab-content hidden"></div>
-                <div id="recursos-reputacao-content" class="tab-content h-full flex flex-col hidden"></div>
-                <div id="comercio-content" class="tab-content h-full flex flex-col hidden"></div>
-                <div id="mapa-movimento-content" class="tab-content h-full flex flex-col hidden">
-                    <div id="map-player-container"
-                        class="flex-grow rounded-xl border border-slate-700 overflow-hidden relative z-0"></div>
-                </div>
-                <div id="arena-combate-content" class="tab-content h-full flex flex-col hidden">
-                    <div id="arena-content" class="flex-grow w-full h-full relative z-0"></div>
-                </div>
-                <!-- Páginas de atualizações -->
-                <div id="atualizacoes-novidades-content" class="tab-content hidden h-full flex flex-col"></div>
-
-                <div id="simular-ficha-content" class="tab-content hidden h-full flex flex-col"></div>
-
-                <div id="inicio-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-
-                <!-- Páginas de visão geral do rpg -->
-                <div id="conheca-mundo-content" class="tab-content hidden h-full flex flex-col"></div>
-                <div id="os-deuses-content" class="tab-content hidden h-full flex flex-col p-0 md:p-0"></div>
-                <div id="lendas-mundo-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="npcs-geral-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="racas-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="classes-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="subclasses-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="habilidades-regras-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="profissoes-regras-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="manual-geral-content" class="tab-content hidden h-full w-full relative"></div>
-                <div id="teia-conexoes-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="bestiario-content" class="tab-content hidden h-full w-full relative"></div>
-
-                <!-- Páginas do mestre -->
-                <div id="comandos-mestre-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="comandos-dash-mestre-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="criar-historias-content"
-                    class="tab-content hidden h-full flex flex-col p-0 overflow-hidden select-none"></div>
-                <div id="cadastro-npcs-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-monstros-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-itens-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-sets-especiais-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="lore-personagens-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="drops-monstros-content" class="tab-content hidden h-full w-full relative"></div>
-                <div id="mapa-godmode-content"
-                    class="tab-content hidden h-full flex flex-col p-0 overflow-hidden relative"></div>
-
-                <!-- Páginas do admin -->
-                <div id="drops-monstros-content" class="tab-content hidden h-full w-full relative"></div>
-                <div id="backoffice-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="backups-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-constelacoes-content"
-                    class="tab-content hidden h-full flex flex-col p-0 overflow-hidden"></div>
-                <div id="cadastro-sets-especiais-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-craft-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-deuses-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-ego-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-lojas-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-noticias-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-pets-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="cadastro-reputacao-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="firebase-muda-all-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="firebase-muda-if-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <div id="gerar-tabela-xp-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-                <!-- <div id="mapa-mundial-content" class="tab-content hidden h-full flex flex-col p-0"></div> -->
-                <div id="mapa-mundial-content" class="tab-content hidden h-full flex flex-col p-0 overflow-hidden">
-                </div>
-                <div id="cadastro-users-content" class="tab-content hidden h-full flex flex-col p-0"></div>
-
-            </main>
         </div>
     </div>
 

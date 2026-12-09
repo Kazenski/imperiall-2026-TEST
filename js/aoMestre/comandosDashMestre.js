@@ -25,6 +25,7 @@ let gmState = {
     caches: { items: [], skills: [], races: [], classes: [], subs: [] },
     selectedItemId: null,
     selectedSkillId: null,
+    ultimoAlvoFiltrado: null,
     dashboard: { sessionId: null, characters: [], selectedChars: new Set(), unsubscribeListener: null }
 };
 
@@ -420,6 +421,18 @@ function renderTargetData() {
     setVal('gm-classe', d.classeId || '');
     setVal('gm-subclasse', d.subclasseId || '');
     
+    // Ensinar Habilidades: ao trocar o alvo, o filtro de classe já vem na classe dele
+    // (o Mestre ainda pode mudar o filtro à mão; só reaplicamos quando o alvo muda).
+    if (gmState.ultimoAlvoFiltrado !== gmState.targetId) {
+        gmState.ultimoAlvoFiltrado = gmState.targetId;
+        const filtro = document.getElementById('gm-skill-class-filter');
+        if (filtro) {
+            const temOpcao = d.classeId && [...filtro.options].some(o => o.value === d.classeId);
+            filtro.value = temOpcao ? d.classeId : '';
+            renderGMSkills();
+        }
+    }
+
     const m = d.mochila || {};
     Object.entries(MOEDAS).forEach(([tipo, moeda]) => setText(`disp-${tipo}`, Number(m[moeda.id]) || 0));
     setVal('gm-rep-bonus', d.recursos?.reputacaoBonusGM || 0);

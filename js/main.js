@@ -5,6 +5,8 @@ import { globalState, ADMIN_EMAIL, PLACEHOLDER_IMAGE_URL, COINS } from './core/s
 import { createBonusObject, calculateMainStats, getFomeDebuffMultiplier } from './core/calculos.js';
 import { iniciarModoJogador, restaurarModoJogador } from './mobile/modoJogador.js';
 import { ROTAS, MENUS, rotaPorId, rotaPorPath, normalizarPath, podeAcessar, grupoDoTopo } from './core/rotas.js';
+import { montarNavegacao, marcarRotaAtiva, atualizarNavegacao, atualizarBotaoPersonagem } from './core/navegacao.js';
+import { montarPaleta } from './core/paleta.js';
 
 // As telas NÃO são mais importadas aqui: js/core/rotas.js descreve cada uma e o
 // roteador abaixo faz import() dinâmico na primeira visita (site mais leve no boot).
@@ -78,13 +80,10 @@ async function carregarModulo(caminho) {
 }
 
 function aplicarLayout(rota) {
-    const mainSidebar = document.getElementById('main-sidebar');
-    const subMenuBar = document.getElementById('sub-menu-bar');
     const contentContainer = document.getElementById('content-container');
     const layout = rota.layout || 'padrao';
-
-    if (mainSidebar) mainSidebar.classList.toggle('hidden', layout === 'inicio');
-    if (subMenuBar) subMenuBar.classList.toggle('hidden', layout === 'inicio');
+    document.body.classList.toggle('kz-layout-inicio', layout === 'inicio');
+    document.body.classList.toggle('kz-layout-cheio', layout === 'cheio');
     if (contentContainer) {
         const semPadding = layout === 'inicio' || layout === 'cheio';
         contentContainer.classList.toggle('p-6', !semPadding);
@@ -93,29 +92,11 @@ function aplicarLayout(rota) {
     }
 }
 
-function marcarBotaoAtivoNoSubMenu(rotaId) {
-    document.querySelectorAll('#sub-menu-bar button').forEach(btn => {
-        if (!btn.dataset.tabId) return;
-        const ativo = btn.dataset.tabId === rotaId;
-        btn.classList.toggle('bg-slate-800', ativo);
-        btn.classList.toggle('border-amber-500', ativo);
-        btn.classList.toggle('text-amber-500', ativo);
-        btn.classList.toggle('border-transparent', !ativo);
-        btn.classList.toggle('text-slate-400', !ativo);
-        const i = btn.querySelector('i');
-        if (i) { i.classList.toggle('text-amber-500', ativo); i.classList.toggle('text-slate-400', !ativo); }
-    });
-}
-
-/** Garante que o menu lateral exibido corresponde ao grupo da rota. */
+/** Sidebar, breadcrumb e gaveta acompanham a rota (js/core/navegacao.js). */
 function sincronizarMenu(rota) {
-    const grupo = rota.grupo;
-    if (grupo !== grupoMenuAtual) {
-        if (grupo === 'Ficha') window.openFichaPersonagemMenu(false);
-        else window.setMasterContext(grupoDoTopo(rota), false);
-        grupoMenuAtual = grupo;
-    }
-    marcarBotaoAtivoNoSubMenu(rota.id);
+    grupoMenuAtual = rota.grupo;
+    localStorage.setItem('ultimoMenuAcessado', rota.grupo === 'Ficha' ? 'Ficha' : grupoDoTopo(rota));
+    marcarRotaAtiva(rota);
 }
 
 function mensagemNoContainer(target, html) {
@@ -252,9 +233,10 @@ async function garantirPerfil(user) {
     return perfil;
 }
 
-// --- ARQUITETURA DE MENUS ---
-// Derivada de js/core/rotas.js (MENUS lista ids de rotas por grupo). Cada item do menu
-// chama window.showTab(id), que navega pela URL real da rota.
+// --- MENUS ---
+// A sidebar única (seções em sanfona), a gaveta do personagem e o breadcrumb vivem em
+// js/core/navegacao.js e derivam de js/core/rotas.js. Aqui ficam só os pontos de
+// integração e a compatibilidade com as APIs antigas (window.setMasterContext etc.).
 const itemDeMenu = (id) => {
     const rota = rotaPorId(id);
     if (!rota) return null;
@@ -263,134 +245,33 @@ const itemDeMenu = (id) => {
 const MASTER_ARCHITECTURE = Object.fromEntries(
     Object.entries(MENUS).filter(([g]) => g !== 'Ficha').map(([grupo, ids]) => [grupo, ids.map(itemDeMenu).filter(Boolean)])
 );
-// Atalho "Ficha de Personagem" no menu Ao Jogador: abre a ficha e troca para o menu da ficha
-MASTER_ARCHITECTURE['Ao Jogador'] = MASTER_ARCHITECTURE['Ao Jogador'].map(it =>
-    it.id === 'painel-fichas' ? { ...it, icon: 'fa-id-card', label: 'Ficha de Personagem' } : it
-);
 
-// --- AS ABAS DA FICHA ---
+// --- AS ABAS DA FICHA (usadas pelo modo jogador no celular) ---
 const FICHA_TABS = MENUS['Ficha'].map(itemDeMenu).filter(Boolean);
 
 // Modo jogador (celular): só as abas da ficha, numa barra inferior. Ver js/mobile/modoJogador.js
 iniciarModoJogador(FICHA_TABS);
 
+/** Compat: abre a Ficha de Personagem (a sidebar nova já mostra a seção "Minha Ficha"). */
 window.openFichaPersonagemMenu = function (autoClick = true) {
-    localStorage.setItem('ultimoMenuAcessado', 'Ficha'); // Salva o menu no cache
+    localStorage.setItem('ultimoMenuAcessado', 'Ficha');
     grupoMenuAtual = 'Ficha';
-    populateSidebar(FICHA_TABS, true);
-    // Visual do topo: "Ao Jogador" fica ativo
-    pintarBotoesDoTopo('Ao Jogador');
-
     if (autoClick) window.showTab('painel-fichas');
 };
 
-/** Pinta o botão ativo do menu superior (cores especiais para Mestre/Admin). */
-function pintarBotoesDoTopo(menuName) {
-    document.querySelectorAll('#global-top-nav button.master-nav-btn').forEach(b => {
-        const txt = b.textContent.trim();
-        const isActive = txt.startsWith(menuName);
-
-        b.classList.remove('bg-amber-600', 'text-black', 'border-amber-500', 'bg-red-600', 'bg-purple-500', 'bg-purple-400', 'border-purple-300', 'border-red-500', 'shadow-inner');
-
-        if (!isActive) {
-            b.classList.add('bg-slate-800');
-            if (txt.includes('Mestre')) {
-                b.classList.add('text-red-500', 'border-red-900/50');
-                b.classList.remove('text-amber-500', 'text-slate-300', 'border-slate-700');
-            } else if (txt.includes('Admin')) {
-                b.classList.add('text-purple-400', 'border-purple-900/50');
-                b.classList.remove('text-amber-500', 'text-slate-300', 'border-slate-700');
-            } else {
-                b.classList.add('text-slate-300', 'border-slate-700');
-                b.classList.remove('text-amber-500', 'text-red-500', 'text-purple-400');
-            }
-        } else {
-            b.classList.remove('bg-slate-800', 'text-slate-300', 'text-red-500', 'text-purple-400', 'border-slate-700', 'border-red-900/50', 'border-purple-900/50');
-            b.classList.add('text-black', 'shadow-inner');
-            if (txt.includes('Mestre')) b.classList.add('bg-red-600', 'border-red-500');
-            else if (txt.includes('Admin')) b.classList.add('bg-purple-400', 'border-purple-300');
-            else b.classList.add('bg-amber-600', 'border-amber-500');
-        }
-    });
-}
-
+/** Compat: "entrar" num grupo de menu = abrir a primeira tela dele que o papel pode ver. */
 window.setMasterContext = function (menuName, autoClick = true) {
     if (!MASTER_ARCHITECTURE[menuName]) menuName = 'Início';
     localStorage.setItem('ultimoMenuAcessado', menuName);
     grupoMenuAtual = menuName;
-    pintarBotoesDoTopo(menuName);
-    populateSidebar(MASTER_ARCHITECTURE[menuName], false);
-
     if (autoClick) {
-        // Abre a primeira tela do grupo que o papel atual pode ver
         const primeira = MASTER_ARCHITECTURE[menuName].find(it => podeAcessar(rotaPorId(it.id), { papel: globalState.userRole, isAdmin: globalState.isAdmin }).ok);
         if (primeira) window.showTab(primeira.id);
     }
 };
 
-function populateSidebar(subAbaArray, isFichaMenu = false) {
-    const sidebar = document.getElementById('sub-menu-bar');
-    if (!sidebar) return;
-    sidebar.innerHTML = '';
-
-    if (isFichaMenu) {
-        const backBtn = document.createElement('button');
-        backBtn.className = "w-full h-12 flex items-center justify-start px-4 bg-red-900/10 text-red-500 hover:bg-red-900/30 transition-all border-l-4 border-red-500 shrink-0 mb-2";
-        backBtn.innerHTML = `
-            <i class="fas fa-arrow-left text-lg w-6 text-center"></i>
-            <span class="ml-3 font-bold uppercase tracking-widest text-[10px]">Voltar ao Menu</span>
-        `;
-        backBtn.onclick = () => window.setMasterContext('Ao Jogador');
-        sidebar.appendChild(backBtn);
-
-        const div = document.createElement('div');
-        div.className = "w-[80%] h-px bg-slate-800 mb-2 shrink-0 mx-auto";
-        sidebar.appendChild(div);
-    }
-
-    const contexto = { papel: globalState.userRole, isAdmin: globalState.isAdmin };
-    subAbaArray.forEach(subAba => {
-        // Só mostra o que o papel atual pode abrir (a rota também é protegida em navegar())
-        if (!podeAcessar(rotaPorId(subAba.id), contexto).ok) return;
-
-        const btn = document.createElement('button');
-        btn.dataset.tabId = subAba.id;
-        const rota = rotaPorId(subAba.id);
-        if (rota?.path) btn.title = rota.path;
-        btn.className = "w-full h-11 flex items-center justify-start px-4 text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-all border-l-4 border-transparent shrink-0";
-        btn.innerHTML = `
-            <i class="fas ${subAba.icon} text-[1.1rem] transition-colors w-6 text-center shrink-0"></i>
-            <span class="ml-3 font-bold uppercase tracking-widest text-[10px] whitespace-nowrap overflow-hidden text-ellipsis">${subAba.label}</span>
-        `;
-        btn.onclick = () => {
-            document.getElementById('default-view')?.classList.add('hidden');
-            marcarBotaoAtivoNoSubMenu(subAba.id);
-            subAba.render();
-        };
-        sidebar.appendChild(btn);
-    });
-}
-
-// Vincula cliques no Menu Superior
-document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.master-nav-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const text = e.currentTarget.textContent.trim();
-            let targetContext = 'Início';
-            if (text.includes('Mundo')) targetContext = 'O Mundo';
-            if (text.includes('Manual')) targetContext = 'Manual e Regras';
-            if (text.includes('Mestre')) targetContext = 'Ao Mestre';
-            if (text.includes('Admin')) targetContext = 'Painel Admin';
-            if (text.includes('Jogador')) targetContext = 'Ao Jogador';
-            if (text.includes('Atualizações')) targetContext = 'Atualizações';
-
-            window.setMasterContext(targetContext);
-        });
-    });
-});
-
-/** Rota inicial após o login: URL atual → destino guardado antes do login Google →
- *  atalho ?grimorio → última tela visitada → Início. */
+/** Rota inicial após o login: destino guardado antes do login Google → atalho ?grimorio →
+ *  URL atual → última tela visitada → Início. */
 function rotaInicial() {
     const posLogin = sessionStorage.getItem('kz-rota-pos-login');
     if (posLogin) {
@@ -433,32 +314,11 @@ onAuthStateChanged(auth, async (user) => {
             console.error("Erro ao buscar permissões do utilizador:", err);
         }
 
-        // Manipula visualmente os botões
-        const btnAoMestre = Array.from(document.querySelectorAll('.master-nav-btn')).find(b => b.textContent.trim().includes('Mestre'));
-        const btnAdmin = Array.from(document.querySelectorAll('.master-nav-btn')).find(b => b.textContent.trim().includes('Admin'));
-
-        // CONTROLE DO BOTÃO MESTRE
-        if (btnAoMestre) {
-            if (role === 'mestre' || role === 'admin') {
-                btnAoMestre.classList.remove('hidden');
-                btnAoMestre.classList.add('text-red-500', 'border-red-900/50');
-                btnAoMestre.classList.remove('text-slate-300', 'border-slate-700');
-            } else {
-                btnAoMestre.classList.add('hidden');
-            }
-        }
-
-        // CONTROLE DO BOTÃO ADMIN (Só você o vê!)
-        if (btnAdmin) {
-            if (role === 'admin') {
-                btnAdmin.classList.remove('hidden');
-                // Adiciona o brilho épico que pediu
-                btnAdmin.classList.add('text-purple-400', 'border-purple-500/50', 'shadow-[0_0_15px_rgba(168,85,247,0.4)]');
-                btnAdmin.classList.remove('text-slate-300', 'border-slate-700');
-            } else {
-                btnAdmin.classList.add('hidden');
-            }
-        }
+        // Papel conhecido: monta a sidebar (só com o que este papel pode abrir) e a busca Ctrl+K
+        montarNavegacao({ navegar });
+        montarPaleta({ navegar });
+        document.body.classList.toggle('kz-papel-mestre', role === 'mestre' || role === 'admin');
+        document.body.classList.toggle('kz-papel-admin', role === 'admin');
         // --- FIM DA VERIFICAÇÃO DE ACESSO ---
 
         if (dom.auth_view) dom.auth_view.classList.add('hidden');
@@ -826,6 +686,7 @@ function handleCharacterSelect(id) {
 
 // --- BARRAS GLOBAIS DE STATUS (LATERAL) ---
 window.updateGlobalBars = function () {
+    atualizarBotaoPersonagem();
     const charId = globalState.selectedCharacterId;
     if (!charId || !globalState.selectedCharacterData || !globalState.selectedCharacterData.ficha) {
         document.getElementById('sidebar-char-name').textContent = 'Selecione um Aventureiro';
