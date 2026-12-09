@@ -2,6 +2,29 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.7.0] — 2026-12-09
+### Escopo
+**Fase A da reestruturação**: cada tela ganha **URL real** (History API) e os módulos passam a ser **carregados sob demanda**. O site continua um único `index.html` (o chat/Hub, o personagem ativo e os caches não recarregam entre telas), mas agora `/mundo/deuses`, `/ficha/mochila`, `/mestre/dash`… abrem direto, o voltar/avançar do navegador funciona e o boot baixa só o núcleo (antes: 56 módulos, ~1,8 MB de JS, importados de uma vez). Sem mudança no banco. **MINOR**.
+
+### Adicionado
+- `js/core/rotas.js`: tabela única de rotas — id (o antigo `tabId`), caminho, grupo de menu, papel exigido (`todos` / `mestre` / `admin`), `precisaPersonagem`, módulo (`import()` dinâmico) e `render`. `MENUS` lista as telas por grupo; `MASTER_ARCHITECTURE`/`FICHA_TABS` do `main.js` passam a derivar daqui. Tela nova = uma linha.
+- Roteador no `main.js`: `navegar()` (exposto como `window.showTab` e `window.navegarPara`) troca a URL (`pushState`/`replaceState`), sincroniza menu superior + lateral, aplica layout (Início sem barras; mapa sem padding), mostra "Carregando…" na primeira visita, importa o módulo, chama `aoCarregar` (liga os listeners de mochila/constelação/oficina/extração) e renderiza; `popstate` reabre a rota da URL; `document.title` por tela.
+- **Guarda de acesso por rota**: digitar `/admin/backoffice` sem ser admin (ou `/mestre/dash` sem ser mestre) é barrado com aviso e a URL volta para a tela anterior. O menu lateral também só lista o que o papel pode abrir.
+- `index.html`: `<base href="/">` e assets com caminho absoluto — imagens, áudios e módulos resolvem da raiz em qualquer rota (`/mundo/deuses` não quebra `imagens/...`).
+- Login Google volta sempre para a raiz (única URL que precisa estar na lista do Supabase) e a rota pedida antes do login fica em `sessionStorage` (`kz-rota-pos-login`); após autenticar o site navega até ela.
+- Rota inicial: destino pós-login → atalho `?grimorio` → URL atual → última tela visitada → Início.
+
+### Alterado
+- Trocar de personagem re-renderiza a aba da ficha atual pela rota (`rerenderizarRotaAtual`) em vez de uma cadeia de `if` por aba.
+- `window.renderMapTab`, `window.checkAndDiscoverCities` e `window.renderFichaEditor` viraram proxies que importam o módulo na primeira chamada.
+- Removida a chamada inútil `renderSlotsEquipamento()` no boot.
+
+### Arquivos tocados
+- js/core/rotas.js (novo), js/main.js, js/core/auth-compat.js, index.html, AGENTS.md, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local: boot sem erros no console baixando só `main.js` + `core/*` + `rotas.js`; `showTab('os-deuses')` → URL `/mundo/deuses`, título "Os Deuses · Imperiall World", menu "O Mundo" com item ativo e `osDeuses.js` baixado só nesse momento; `racas` → `/manual/racas`; `backoffice` como jogador → alerta "exclusiva do administrador" e URL preservada; `mochila` sem personagem → aviso; `inicio` → `/` com barras ocultas.
+
 ## [v2.6.0] — 2026-12-09
 ### Escopo
 Dash Mestre: moedas corrigidas (cada moeda isolada, quantidade livre), Injetor de Itens com os itens certos e suas imagens, e Painel da Sessão sem exigir alvo, com cartões grandes e **modo Projetar** (tela cheia) para a sala de aula. Sem mudança no banco. **MINOR**.

@@ -93,12 +93,19 @@ export async function signInWithPopup(authObj, provider) {
 }
 
 // Login com Google (único método de entrada do Imperiall). Redireciona para o Google
-// e volta para a mesma página; `queryParams` pede seleção de conta a cada login.
+// e volta para a RAIZ do site (a única URL que precisa estar na lista de redirecionamento
+// do Supabase); a rota que o usuário queria (ex.: /ficha/mochila) fica guardada em
+// sessionStorage e js/main.js navega até ela depois do login. `queryParams` pede
+// seleção de conta a cada login.
 export async function signInWithGoogle(authObj) {
+  try {
+    const destino = window.location.pathname + window.location.search;
+    if (destino && destino !== '/') sessionStorage.setItem('kz-rota-pos-login', destino);
+  } catch (e) { /* sem sessionStorage */ }
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: window.location.origin + window.location.pathname,
+      redirectTo: window.location.origin + '/',
       queryParams: { prompt: 'select_account' }
     }
   });

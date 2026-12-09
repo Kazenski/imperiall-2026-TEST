@@ -4,9 +4,12 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mestre Leoma - VTT Panel</title>
+    <!-- Rotas reais (/mundo/deuses, /ficha/mochila…): o <base> faz todo caminho relativo
+         (imagens, áudios, style.css, módulos) resolver a partir da raiz, em qualquer URL. -->
+    <base href="/">
+    <title>Imperiall World</title>
 
-    <link rel="icon" type="image/png" href="./imagens/favicon/faviconKazenski.png">
+    <link rel="icon" type="image/png" href="/imagens/favicon/faviconKazenski.png">
 
     <!-- URL/anon key do Supabase e ambiente (gerado no build do Vercel por tools/build_config.js) -->
     <script src="/js/core/config.js"></script>
@@ -45,7 +48,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@400;500;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="/style.css" />
 
     <script src="https://unpkg.com/lucide@0.474.0/dist/umd/lucide.min.js"></script>
 
@@ -432,7 +435,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="/js/main.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             setInterval(() => {

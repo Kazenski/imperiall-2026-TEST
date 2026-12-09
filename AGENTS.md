@@ -16,7 +16,7 @@ Painel Admin (backoffice, balanceamento, backups, usuários).
 
 | Camada | Tecnologia | Observação |
 |---|---|---|
-| Front | HTML + CSS + **JS ES Modules sem bundler** | `index.html` (SPA, abas por `window.showTab`), `style.css`, `js/**` |
+| Front | HTML + CSS + **JS ES Modules sem bundler** | `index.html` (SPA com **rotas reais** via History API; telas em `js/core/rotas.js`, carregadas sob demanda por `window.showTab`), `style.css`, `js/**` |
 | Estilo | Tailwind via CDN + classes próprias em `style.css` | Fontes `Cinzel` (títulos) e `Inter` (texto); Font Awesome; Lucide; Leaflet |
 | Backend | **Supabase** (Postgres + RLS + Auth Google + Storage + Realtime) | Projeto `imperiall-2027` (`cslvpznnirxekalarqid`, sa-east-1) |
 | Compat | `js/core/*-compat.js` emulam a API do Firebase sobre o Supabase | Ver §4 — ponto mais sensível do código |
@@ -51,9 +51,10 @@ Supabase. Não reintroduza SDK Firebase (`tools/check_sem_firebase.js` barra iss
 ## 3. Estrutura
 
 ```
-index.html                 SPA (login Google, nav superior, sidebar do personagem + Hub/chat, abas)
+index.html                 SPA (login Google, nav superior, sidebar do personagem + Hub/chat, containers das abas). Tem <base href="/">: caminhos relativos resolvem da raiz em qualquer rota
 style.css                  estilos globais, variáveis :root, animações
-js/main.js                 cérebro: auth, caches, menus (MASTER_ARCHITECTURE/FICHA_TABS), relógio do mundo, chat
+js/main.js                 cérebro: auth, caches, ROTEADOR (navegar/showTab, popstate, import() dinâmico), menus derivados de rotas.js, relógio do mundo, chat
+js/core/rotas.js           tabela de rotas: id, URL (/mundo/deuses, /ficha/mochila, /mestre/dash…), grupo de menu, papel exigido, módulo e render. Tela nova = uma linha aqui
 js/core/                   firebase.js (fachada), supabase.js, *-compat.js, state.js, utils.js, calculos.js
 js/tabs/                   abas da ficha (painelFichas, mochila, habilidades, arena, mapa, comercio…)
 js/aoMestre/               cadastros do Mestre (itens, NPCs, monstros, sets, comandos); criarHistorias.js = Grimório

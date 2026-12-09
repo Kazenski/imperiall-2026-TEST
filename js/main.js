@@ -3,64 +3,11 @@
 import { auth, db, storage, supabase, signInWithGoogle, signOut, onAuthStateChanged, collection, getDocs, doc, getDoc, onSnapshot, query, where, orderBy, writeBatch, runTransaction, deleteField, increment, updateDoc, addDoc, serverTimestamp, setDoc } from './core/firebase.js';
 import { globalState, ADMIN_EMAIL, PLACEHOLDER_IMAGE_URL, COINS } from './core/state.js';
 import { createBonusObject, calculateMainStats, getFomeDebuffMultiplier } from './core/calculos.js';
-import { renderPainelFichas, renderFichaEditor } from './tabs/painelFichas.js';
 import { iniciarModoJogador, restaurarModoJogador } from './mobile/modoJogador.js';
-import { renderRolagemDados } from './tabs/rolagemDados.js';
-import { renderCalculadoraCombate } from './tabs/calcCombate.js';
-import { renderMinhasHabilidades } from './tabs/habilidades.js';
-import { renderMochila, setupMochilaListeners } from './tabs/mochila.js';
-import { renderItensEquipados, renderSlotsEquipamento } from './tabs/itensEquipados.js';
-import { renderCalculadoraAtributos } from './tabs/calcAtributos.js';
-import { renderConstelacaoTab, setupConstelacaoListeners } from './tabs/constelacao.js';
-import { renderCraftingTab, setupCraftingListeners } from './tabs/crafting.js';
-import { renderExtracaoTab, setupExtracaoListeners } from './tabs/extracao.js';
-import { renderCollectionTab, checkAndDiscoverCities } from './tabs/colecao.js';
-import { renderArmaEspiritualTab } from './tabs/armaEspiritual.js';
-import { renderPetsTab } from './tabs/pets.js';
-import { renderReputacaoTab } from './tabs/reputacao.js';
-import { renderComercioTab } from './tabs/comercio.js';
-import { renderMapaTab } from './tabs/mapa.js';
-import './tabs/arena.js';
-import { renderAtualizacoesTab } from './atualizacoes/atualizacoes.js';
-import { renderSimularFichaTab } from './aoJogador/simularFicha.js';
-import { renderInicioTab } from './inicio/inicio.js';
-import { renderConhecaMundoTab } from './oMundo/conhecaMundo.js';
-import { renderOsDeusesTab } from './oMundo/osDeuses.js';
-import { renderLendasMundoTab } from './oMundo/lendasMundo.js';
-import { renderNpcsGeralTab } from './oMundo/npcsGeral.js';
-import { renderRacasTab } from './manualRegras/racas.js';
-import { renderClassesTab } from './manualRegras/classes.js';
-import { renderSubclassesTab } from './manualRegras/subclasses.js';
-import { renderHabilidadesTab } from './manualRegras/habilidades.js';
-import { renderProfissoesTab } from './manualRegras/profissoes.js';
-// { renderComandosMestreTab } from './aoMestre/comandos.js';
-import { renderCadastroNpcsTab } from './aoMestre/cadastroNpcs.js';
-import { renderCadastroMonstrosTab } from './aoMestre/cadastroMonstrosSeres.js';
-import { renderCadastroItensTab } from './aoMestre/cadastroItens.js';
-import { renderLorePersonagensTab } from './aoMestre/lorePersonagens.js';
-import { renderBackofficeTab } from './admin/backoffice.js';
-import { renderBackupsTab } from './admin/backups.js';
-import { renderCadastroConstelacoesTab } from './admin/cadastroConstelacoes.js';
-import { renderCadastroCraftTab } from './admin/cadastroCraft.js';
-import { renderCadastroDeusesTab } from './admin/cadastroDeuses.js';
-import { renderCadastroEgoTab } from './admin/cadastroEgo.js';
-import { renderCadastroLojasTab } from './admin/cadastroLojas.js';
-import { renderCadastroNoticiasTab } from './admin/cadastroNoticias.js';
-import { renderCadastroPetsTab } from './admin/cadastroPets.js';
-import { renderCadastroReputacaoTab } from './admin/cadastroReputacao.js';
-import { renderFirebaseMudaAllTab } from './admin/firebaseMudaAll.js';
-import { renderFirebaseMudaIfTab } from './admin/firebaseMudaIf.js';
-import { renderGerarTabelaXpTab } from './admin/gerarTabelaXp.js';
-import { renderMapaMundialTab } from './admin/mapaMundial.js';
-import { renderCadastroUsersTab } from './admin/CadastroUsers.js';
-import { renderDropsMonstrosTab } from './aoMestre/dropsMonstros.js';
-import { renderManualGeralTab } from './manualRegras/manualGeral.js';
-import { renderTeiaConexoesTab } from './tabs/teiaConexoes.js';
-import { renderCadastroSetsEspeciaisTab } from './aoMestre/cadastroSetsEspeciais.js';
-import { renderBestiarioTab } from './oMundo/bestiario.js';
-import { renderCriarHistoriasTab } from './aoMestre/criarHistorias.js';
-import { renderComandosDashMestreTab } from './aoMestre/comandosDashMestre.js';
+import { ROTAS, MENUS, rotaPorId, rotaPorPath, normalizarPath, podeAcessar, grupoDoTopo } from './core/rotas.js';
 
+// As telas NÃO são mais importadas aqui: js/core/rotas.js descreve cada uma e o
+// roteador abaixo faz import() dinâmico na primeira visita (site mais leve no boot).
 import { rtdb, rtdbRef, push, set, onValue, off, rtdbQuery, limitToLast, rtdbServerTimestamp } from './core/firebase.js';
 
 const dom = {};
@@ -76,9 +23,12 @@ window.gatherAllCharacterData = gatherAllCharacterData;
 window.preencherCacheTodosPersonagens = preencherCacheTodosPersonagens;
 window.carregarPersonagensNoSeletor = carregarPersonagensNoSeletor;
 window.handleCharacterSelect = handleCharacterSelect;
-window.renderMapTab = renderMapaTab;
-window.checkAndDiscoverCities = checkAndDiscoverCities;
-window.renderFichaEditor = renderFichaEditor;
+
+// Funções que outros módulos chamam via window e que agora vivem em módulos carregados
+// sob demanda: estes "proxies" importam o módulo na primeira chamada.
+window.renderMapTab = async () => (await carregarModulo('tabs/mapa')).renderMapaTab();
+window.checkAndDiscoverCities = async (...args) => (await carregarModulo('tabs/colecao')).checkAndDiscoverCities(...args);
+window.renderFichaEditor = async (...args) => (await carregarModulo('tabs/painelFichas')).renderFichaEditor(...args);
 
 // --- FUNÇÃO GLOBAL DE RENDERIZAÇÃO DE PÁGINAS EM BRANCO ---
 window.renderBlankPage = function (title) {
@@ -100,388 +50,158 @@ window.renderBlankPage = function (title) {
     `;
 };
 
-// --- FUNÇÃO GLOBAL PARA EXIBIR UMA DAS 16 ABAS ---
-window.showTab = function (tabId) {
+// ============================================================================
+// ROTEADOR — URLs reais (History API) + módulos sob demanda
+// Cada tela de js/core/rotas.js tem um caminho próprio (/mundo/deuses, /ficha/mochila…).
+// `window.showTab(id)` continua existindo (o HTML e o modo jogador usam) e agora
+// navega: troca a URL, ajusta menus/layout, importa o módulo e renderiza.
+// ============================================================================
+const modulosCarregados = new Map(); // 'tabs/mochila' -> módulo
+let rotaAtual = null;
+let grupoMenuAtual = null;
+let geracaoNavegacao = 0;
+window.rotaAtualId = () => rotaAtual?.id || null;
 
-    // SALVA A ÚLTIMA ABA ACESSADA NO CACHE DO NAVEGADOR
-    localStorage.setItem('ultimaAbaAcessada', tabId);
+async function carregarModulo(caminho) {
+    if (!caminho) return null;
+    if (modulosCarregados.has(caminho)) return modulosCarregados.get(caminho);
+    const promessa = import(`./${caminho}.js`);
+    modulosCarregados.set(caminho, promessa);
+    try {
+        const mod = await promessa;
+        modulosCarregados.set(caminho, mod);
+        return mod;
+    } catch (e) {
+        modulosCarregados.delete(caminho);
+        throw e;
+    }
+}
 
-    // Controle de Exibição das Barras Laterais para a Tela de Início Absoluta
+function aplicarLayout(rota) {
     const mainSidebar = document.getElementById('main-sidebar');
     const subMenuBar = document.getElementById('sub-menu-bar');
     const contentContainer = document.getElementById('content-container');
+    const layout = rota.layout || 'padrao';
 
-    const isMapaTab = (tabId === 'mapa-mundial-content' || tabId === 'mapa-mundial');
-
-    if (tabId === 'inicio-content' || tabId === 'inicio') {
-        if (mainSidebar) mainSidebar.classList.add('hidden');
-        if (subMenuBar) subMenuBar.classList.add('hidden');
-        if (contentContainer) {
-            contentContainer.classList.remove('p-6');
-            contentContainer.classList.add('p-0');
-        }
-    } else if (isMapaTab) {
-        // Mapa ocupa 100% sem padding nem scroll, igual à tela de início
-        if (mainSidebar) mainSidebar.classList.remove('hidden');
-        if (subMenuBar) subMenuBar.classList.remove('hidden');
-        if (contentContainer) {
-            contentContainer.classList.remove('p-6');
-            contentContainer.classList.add('p-0');
-            contentContainer.style.overflowY = 'hidden';
-        }
-    } else {
-        if (mainSidebar) mainSidebar.classList.remove('hidden');
-        if (subMenuBar) subMenuBar.classList.remove('hidden');
-        if (contentContainer) {
-            contentContainer.classList.remove('p-0');
-            contentContainer.classList.add('p-6');
-            contentContainer.style.overflowY = ''; // Restaura scroll
-        }
+    if (mainSidebar) mainSidebar.classList.toggle('hidden', layout === 'inicio');
+    if (subMenuBar) subMenuBar.classList.toggle('hidden', layout === 'inicio');
+    if (contentContainer) {
+        const semPadding = layout === 'inicio' || layout === 'cheio';
+        contentContainer.classList.toggle('p-6', !semPadding);
+        contentContainer.classList.toggle('p-0', semPadding);
+        contentContainer.style.overflowY = layout === 'cheio' ? 'hidden' : '';
     }
+}
 
-    // 1. Esconde todas as abas e ARRANCA a classe 'active'
-    document.querySelectorAll('.tab-content').forEach(c => {
-        c.classList.add('hidden');
-        c.classList.remove('active');
-    });
-
-    const defaultView = document.getElementById('default-view');
-    if (defaultView) defaultView.classList.add('hidden');
-
-    // 2. Prepara o container alvo
-    const target = document.getElementById(`${tabId.replace('-content', '')}-content`) || document.getElementById(tabId);
-    if (!target) return;
-
-    target.classList.remove('hidden');
-    target.classList.add('active', 'h-full');
-
-    // 3. Atualiza a cor visual na barra de ícones (Coluna 2)
+function marcarBotaoAtivoNoSubMenu(rotaId) {
     document.querySelectorAll('#sub-menu-bar button').forEach(btn => {
-        if (btn.dataset.tabId) {
-            if (btn.dataset.tabId === tabId.replace('-content', '')) {
-                btn.classList.add('bg-slate-800', 'border-amber-500');
-                btn.classList.remove('border-transparent');
-                btn.querySelector('i')?.classList.replace('text-slate-400', 'text-amber-500');
-            } else {
-                btn.classList.remove('bg-slate-800', 'border-amber-500');
-                btn.classList.add('border-transparent');
-                btn.querySelector('i')?.classList.replace('text-amber-500', 'text-slate-400');
-            }
-        }
+        if (!btn.dataset.tabId) return;
+        const ativo = btn.dataset.tabId === rotaId;
+        btn.classList.toggle('bg-slate-800', ativo);
+        btn.classList.toggle('border-amber-500', ativo);
+        btn.classList.toggle('text-amber-500', ativo);
+        btn.classList.toggle('border-transparent', !ativo);
+        btn.classList.toggle('text-slate-400', !ativo);
+        const i = btn.querySelector('i');
+        if (i) { i.classList.toggle('text-amber-500', ativo); i.classList.toggle('text-slate-400', !ativo); }
     });
+}
 
-    // --- ROTEAMENTO DAS ABAS ---
-
-    // Aba de Novidades (Livre para todos, sem personagem)
-    if (tabId === 'atualizacoes-novidades-content' || tabId === 'atualizacoes-novidades') {
-        target.innerHTML = ''; // Limpa o container
-        if (typeof renderAtualizacoesTab === 'function') renderAtualizacoesTab();
-        return; // Sai imediatamente!
+/** Garante que o menu lateral exibido corresponde ao grupo da rota. */
+function sincronizarMenu(rota) {
+    const grupo = rota.grupo;
+    if (grupo !== grupoMenuAtual) {
+        if (grupo === 'Ficha') window.openFichaPersonagemMenu(false);
+        else window.setMasterContext(grupoDoTopo(rota), false);
+        grupoMenuAtual = grupo;
     }
+    marcarBotaoAtivoNoSubMenu(rota.id);
+}
 
-    // Aba de Simular Ficha (Livre para todos, sem personagem)
-    if (tabId === 'simular-ficha-content' || tabId === 'simular-ficha') {
-        target.innerHTML = '';
-        if (typeof renderSimularFichaTab === 'function') renderSimularFichaTab();
+function mensagemNoContainer(target, html) {
+    if (target) target.innerHTML = html;
+}
+
+async function navegar(idOuPath, { replace = false, semHistorico = false } = {}) {
+    const rota = rotaPorId(idOuPath) || rotaPorPath(idOuPath);
+    if (!rota) {
+        console.warn('[rotas] rota desconhecida:', idOuPath);
+        if (!rotaAtual) return navegar('inicio', { replace: true });
         return;
     }
 
-    // Aba de Início
-    if (tabId === 'inicio-content' || tabId === 'inicio') {
-        target.innerHTML = '';
-        if (typeof renderInicioTab === 'function') renderInicioTab();
+    const acesso = podeAcessar(rota, { papel: globalState.userRole, isAdmin: globalState.isAdmin });
+    if (!acesso.ok) {
+        console.warn('[rotas] acesso negado:', rota.id, '-', acesso.motivo);
+        alert(acesso.motivo);
+        if (!rotaAtual) return navegar('inicio', { replace: true });
+        // Volta a URL para a rota que já estava aberta
+        history.replaceState({ rota: rotaAtual.id }, '', rotaAtual.path);
         return;
     }
 
-    // Aba "Conheça o Mundo" (Livre para todos, sem personagem)
-    if (tabId === 'conheca-mundo-content' || tabId === 'conheca-mundo') {
-        target.innerHTML = '';
-        if (typeof renderConhecaMundoTab === 'function') renderConhecaMundoTab();
+    if (!semHistorico) {
+        const atual = normalizarPath(location.pathname);
+        if (atual !== rota.path) history[replace ? 'replaceState' : 'pushState']({ rota: rota.id }, '', rota.path);
+        else if (!history.state?.rota) history.replaceState({ rota: rota.id }, '', rota.path);
+    }
+
+    localStorage.setItem('ultimaAbaAcessada', rota.id);
+    rotaAtual = rota;
+    document.title = `${rota.titulo || rota.label} · Imperiall World`;
+
+    sincronizarMenu(rota);
+    aplicarLayout(rota);
+
+    // Esconde todas as abas e mostra o container da rota
+    document.querySelectorAll('.tab-content').forEach(c => { c.classList.add('hidden'); c.classList.remove('active'); });
+    document.getElementById('default-view')?.classList.add('hidden');
+
+    const target = rota.container ? document.getElementById(rota.container) : null;
+    if (rota.container && !target) { console.warn('[rotas] container ausente:', rota.container); return; }
+    if (target) { target.classList.remove('hidden'); target.classList.add('active', 'h-full'); }
+
+    if (rota.precisaPersonagem && !globalState.selectedCharacterId) {
+        mensagemNoContainer(target, '<div class="flex h-full items-center justify-center text-slate-500"><p>Selecione um personagem na barra lateral para acessar.</p></div>');
         return;
     }
 
-    // Aba "Bases do RPG e Manual"
-    if (tabId === 'manual-geral-content' || tabId === 'manual-geral') {
-        target.innerHTML = '';
-        if (typeof renderManualGeralTab === 'function') renderManualGeralTab();
-        return;
-    }
-
-    // Aba "Os Deuses"
-    if (tabId === 'os-deuses-content' || tabId === 'os-deuses') {
-        target.innerHTML = '';
-        if (typeof renderOsDeusesTab === 'function') renderOsDeusesTab();
-        return;
-    }
-
-    // Aba "Lendas do Mundo"
-    if (tabId === 'lendas-mundo-content' || tabId === 'lendas-mundo') {
-        target.innerHTML = '';
-        if (typeof renderLendasMundoTab === 'function') renderLendasMundoTab();
-        return;
-    }
-
-    // Aba "NPCs Importantes"
-    if (tabId === 'npcs-geral-content' || tabId === 'npcs-geral') {
-        target.innerHTML = '';
-        if (typeof renderNpcsGeralTab === 'function') renderNpcsGeralTab();
-        return;
-    }
-
-    // Aba "Teia de Conexões" (O Mundo)
-    if (tabId === 'teia-conexoes-content' || tabId === 'teia-conexoes') {
-        target.innerHTML = '';
-        if (typeof renderTeiaConexoesTab === 'function') {
-            renderTeiaConexoesTab(target);
+    const minhaGeracao = ++geracaoNavegacao;
+    try {
+        const primeiraVez = rota.modulo && !modulosCarregados.has(rota.modulo);
+        if (primeiraVez && target && (rota.limpar || !target.firstElementChild)) {
+            target.innerHTML = '<div class="flex h-full items-center justify-center text-slate-500 gap-3"><i class="fas fa-circle-notch fa-spin"></i><span class="text-xs uppercase tracking-widest font-bold">Carregando…</span></div>';
         }
-        return;
+        const mod = rota.modulo ? await carregarModulo(rota.modulo) : null;
+        if (primeiraVez && rota.aoCarregar) { try { rota.aoCarregar(mod); } catch (e) { console.warn('[rotas] aoCarregar', rota.id, e); } }
+        if (minhaGeracao !== geracaoNavegacao) return; // o usuário já foi para outra tela
+        if (rota.limpar && target) target.innerHTML = '';
+        await rota.render(mod, target);
+    } catch (e) {
+        console.error('[rotas] falha ao abrir', rota.id, e);
+        mensagemNoContainer(target, `<div class="flex h-full items-center justify-center text-red-400 italic p-6 text-center border border-red-900/50 bg-red-900/10 rounded-xl m-6">Não foi possível abrir esta tela.<br><br><span class="text-xs font-mono">${escapeHTMLSeguro(e?.message || e)}</span></div>`);
     }
+}
 
-    // Aba "Bestiário"
-    if (tabId === 'bestiario-content' || tabId === 'bestiario') {
-        target.innerHTML = '';
-        if (typeof renderBestiarioTab === 'function') renderBestiarioTab();
-        return;
-    }
+function escapeHTMLSeguro(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
 
-    // Aba "Raças"
-    if (tabId === 'racas-content' || tabId === 'racas') {
-        target.innerHTML = '';
-        if (typeof renderRacasTab === 'function') renderRacasTab();
-        return;
-    }
+/** API pública (compatível com o antigo showTab(tabId)). */
+window.showTab = function (tabId, opcoes) { return navegar(tabId, opcoes); };
+window.navegarPara = (idOuPath, opcoes) => navegar(idOuPath, opcoes);
 
-    // Aba "Classes"
-    if (tabId === 'classes-content' || tabId === 'classes') {
-        target.innerHTML = '';
-        if (typeof renderClassesTab === 'function') renderClassesTab();
-        return;
-    }
+/** Reabre a rota atual (ex.: trocou de personagem). */
+function rerenderizarRotaAtual() {
+    if (rotaAtual) return navegar(rotaAtual.id, { semHistorico: true });
+}
 
-    // Aba "Subclasses"
-    if (tabId === 'subclasses-content' || tabId === 'subclasses') {
-        target.innerHTML = '';
-        if (typeof renderSubclassesTab === 'function') renderSubclassesTab();
-        return;
-    }
-
-    // Aba "Habilidades (Manual)"
-    if (tabId === 'habilidades-regras-content' || tabId === 'habilidades-regras') {
-        target.innerHTML = '';
-        if (typeof renderHabilidadesTab === 'function') renderHabilidadesTab();
-        return;
-    }
-
-    // Aba "Profissões"
-    if (tabId === 'profissoes-regras-content' || tabId === 'profissoes-regras') {
-        target.innerHTML = '';
-        if (typeof renderProfissoesTab === 'function') renderProfissoesTab();
-        return;
-    }
-
-    // // COMANDOS DO MESTRE 
-    // if (tabId === 'comandos-mestre-content' || tabId === 'comandos-mestre') {
-    //     target.innerHTML = '';
-    //     if (typeof renderComandosMestreTab === 'function') renderComandosMestreTab();
-    //     return;
-    // }
-
-    // DASHBOARD DO MESTRE
-    if (tabId === 'comandos-dash-mestre-content' || tabId === 'comandos-dash-mestre') {
-        target.innerHTML = '';
-        if (typeof renderComandosDashMestreTab === 'function') renderComandosDashMestreTab();
-        return;
-    }
-
-    // Aba "Criar Histórias"
-    if (tabId === 'criar-historias-content' || tabId === 'criar-historias') {
-        target.innerHTML = '';
-        if (typeof renderCriarHistoriasTab === 'function') renderCriarHistoriasTab();
-        return;
-    }
-
-    // Aba "Cad. NPCs"
-    if (tabId === 'cadastro-npcs-content' || tabId === 'cadastro-npcs') {
-        target.innerHTML = '';
-        if (typeof renderCadastroNpcsTab === 'function') renderCadastroNpcsTab();
-        return;
-    }
-
-
-    // Aba "Cad. Monstros"
-    if (tabId === 'cadastro-monstros-content' || tabId === 'cadastro-monstros') {
-        target.innerHTML = '';
-        if (typeof renderCadastroMonstrosTab === 'function') renderCadastroMonstrosTab();
-        return;
-    }
-
-    // Aba "Cad. Itens"
-    if (tabId === 'cadastro-itens-content' || tabId === 'cadastro-itens') {
-        target.innerHTML = '';
-        if (typeof renderCadastroItensTab === 'function') renderCadastroItensTab();
-        return;
-    }
-
-    // Aba "Cad. Sets Especiais"
-    if (tabId === 'cadastro-sets-especiais-content' || tabId === 'cadastro-sets-especiais') {
-        target.innerHTML = '';
-        if (typeof renderCadastroSetsEspeciaisTab === 'function') renderCadastroSetsEspeciaisTab();
-        return;
-    }
-
-    // Aba "Lore Personagens"
-    if (tabId === 'lore-personagens-content' || tabId === 'lore-personagens') {
-        target.innerHTML = '';
-        if (typeof renderLorePersonagensTab === 'function') renderLorePersonagensTab();
-        return;
-    }
-
-    // Aba "Drops de Monstros"
-    if (tabId === 'drops-monstros-content' || tabId === 'drops-monstros') {
-        target.innerHTML = '';
-        if (typeof renderDropsMonstrosTab === 'function') renderDropsMonstrosTab();
-        return;
-    }
-
-    // Aba "Backoffice" (Admin)
-    if (tabId === 'backoffice-content' || tabId === 'backoffice') {
-        target.innerHTML = '';
-        if (typeof renderBackofficeTab === 'function') renderBackofficeTab();
-        return;
-    }
-
-    // Aba "Gerenciador de Backups" (Admin)
-    if (tabId === 'backups-content' || tabId === 'backups') {
-        target.innerHTML = '';
-        if (typeof renderBackupsTab === 'function') renderBackupsTab();
-        return;
-    }
-
-    // Aba "Editor de Constelações" (Admin)
-    if (tabId === 'cadastro-constelacoes-content' || tabId === 'cadastro-constelacoes') {
-        target.innerHTML = '';
-        if (typeof renderCadastroConstelacoesTab === 'function') renderCadastroConstelacoesTab();
-        return;
-    }
-
-    // Aba "Gerenciador de Crafts" (Admin)
-    if (tabId === 'cadastro-craft-content' || tabId === 'cadastro-craft') {
-        target.innerHTML = '';
-        if (typeof renderCadastroCraftTab === 'function') renderCadastroCraftTab();
-        return;
-    }
-
-    // Aba "Gerenciador de Deuses" (Admin)
-    if (tabId === 'cadastro-deuses-content' || tabId === 'cadastro-deuses') {
-        target.innerHTML = '';
-        if (typeof renderCadastroDeusesTab === 'function') renderCadastroDeusesTab();
-        return;
-    }
-
-    // Aba "Forja Espiritual / EGO" (Admin)
-    if (tabId === 'cadastro-ego-content' || tabId === 'cadastro-ego') {
-        target.innerHTML = '';
-        if (typeof renderCadastroEgoTab === 'function') renderCadastroEgoTab();
-        return;
-    }
-
-    // Aba "Engine Econômica / Lojas" (Admin)
-    if (tabId === 'cadastro-lojas-content' || tabId === 'cadastro-lojas') {
-        target.innerHTML = '';
-        if (typeof renderCadastroLojasTab === 'function') renderCadastroLojasTab();
-        return;
-    }
-
-    // Aba "Gerenciador de Notícias" (Admin)
-    if (tabId === 'cadastro-noticias-content' || tabId === 'cadastro-noticias') {
-        target.innerHTML = '';
-        if (typeof renderCadastroNoticiasTab === 'function') renderCadastroNoticiasTab();
-        return;
-    }
-
-    // Aba "Gestor de Pets" (Admin)
-    if (tabId === 'cadastro-pets-content' || tabId === 'cadastro-pets') {
-        target.innerHTML = '';
-        if (typeof renderCadastroPetsTab === 'function') renderCadastroPetsTab();
-        return;
-    }
-
-    // Aba "Gestor de Império / Reputação" (Admin)
-    if (tabId === 'cadastro-reputacao-content' || tabId === 'cadastro-reputacao') {
-        target.innerHTML = '';
-        if (typeof renderCadastroReputacaoTab === 'function') renderCadastroReputacaoTab();
-        return;
-    }
-
-    // Aba "Firebase Batch Updater" (Admin)
-    if (tabId === 'firebase-muda-all-content' || tabId === 'firebase-muda-all') {
-        target.innerHTML = '';
-        if (typeof renderFirebaseMudaAllTab === 'function') renderFirebaseMudaAllTab();
-        return;
-    }
-
-    // Aba "Firebase Conditional Updater" (Admin)
-    if (tabId === 'firebase-muda-if-content' || tabId === 'firebase-muda-if') {
-        target.innerHTML = '';
-        if (typeof renderFirebaseMudaIfTab === 'function') renderFirebaseMudaIfTab();
-        return;
-    }
-
-    // Aba "Gerador de Tabela XP" (Admin)
-    if (tabId === 'gerar-tabela-xp-content' || tabId === 'gerar-tabela-xp') {
-        target.innerHTML = '';
-        if (typeof renderGerarTabelaXpTab === 'function') renderGerarTabelaXpTab();
-        return;
-    }
-
-    // Aba "Mapa Mundial (God Mode)" (Admin)
-    if (tabId === 'mapa-mundial-content' || tabId === 'mapa-mundial') {
-        target.innerHTML = '';
-        if (typeof renderMapaMundialTab === 'function') renderMapaMundialTab();
-        return;
-    }
-
-    // Aba "Controle de Usuários" (Admin)
-    if (tabId === 'cadastro-users-content' || tabId === 'cadastro-users') {
-        target.innerHTML = '';
-        if (typeof renderCadastroUsersTab === 'function') renderCadastroUsersTab();
-        return;
-    }
-
-    if (tabId === 'painel-fichas') {
-        if (globalState.selectedCharacterId) {
-            window.renderFichaEditor(globalState.selectedCharacterId);
-        } else {
-            renderPainelFichas();
-        }
-        return;
-    }
-
-    // Abas que requerem personagem
-    if (globalState.selectedCharacterId) {
-        if (tabId === 'rolagem-dados') { renderRolagemDados(); return; }
-        if (tabId === 'calculadora-combate') { renderCalculadoraCombate(); return; }
-        if (tabId === 'minhas-habilidades') { renderMinhasHabilidades(); if (window.renderSkillUsageLogs) window.renderSkillUsageLogs(); return; }
-        if (tabId === 'mochila') { renderMochila(); return; }
-        if (tabId === 'itens-equipados') { renderItensEquipados(); return; }
-        if (tabId === 'calculadora-atributos') { renderCalculadoraAtributos(); return; }
-        if (tabId === 'constelacao') { renderConstelacaoTab(); return; }
-        if (tabId === 'crafting') { renderCraftingTab(); return; }
-        if (tabId === 'extracao') { renderExtracaoTab(); return; }
-        if (tabId === 'colecao-craft') { renderCollectionTab(); return; }
-        if (tabId === 'arma-espiritual') { renderArmaEspiritualTab(); return; }
-        if (tabId === 'meus-pets') { renderPetsTab(); return; }
-        if (tabId === 'recursos-reputacao') { renderReputacaoTab(); return; }
-        if (tabId === 'comercio') { if (globalState.commerce) globalState.commerce.sellableCache = null; renderComercioTab(); return; }
-        if (tabId === 'mapa-movimento') { setTimeout(() => window.renderMapTab(), 100); return; }
-        if (tabId === 'arena-combate') { if (window.arena && window.arena.init) window.arena.init(); return; }
-
-        // Se chegou aqui, a aba não tem função e exibe o "Página em construção"
-        window.renderBlankPage('Em Construção');
-    } else {
-        if (target) target.innerHTML = '<div class="flex h-full items-center justify-center text-slate-500"><p>Selecione um personagem na barra lateral para acessar.</p></div>';
-    }
-};
+// Voltar/avançar do navegador
+window.addEventListener('popstate', () => {
+    if (!globalState.currentUser) return;
+    const rota = rotaPorPath(location.pathname);
+    if (rota) navegar(rota.id, { semHistorico: true });
+});
 
 // --- AUTENTICAÇÃO E LOGIN (Google via Supabase) ---
 // Não há mais cadastro por e-mail/senha: a conta nasce no 1º login com Google e o
@@ -532,122 +252,48 @@ async function garantirPerfil(user) {
     return perfil;
 }
 
-// --- ARQUITETURA DE MENUS DO MESTRE ---
-const MASTER_ARCHITECTURE = {
-    'Início': [
-        { id: 'inicio', icon: 'fa-home', label: 'Página Inicial', render: () => window.showTab('inicio-content') }],
-    'O Mundo': [
-        { id: 'conheca-mundo', icon: 'fa-globe', label: 'Conheça o mundo', render: () => window.showTab('conheca-mundo-content') },
-        { id: 'os-deuses', icon: 'fa-bolt', label: 'Os Deuses', render: () => window.showTab('os-deuses-content') },
-        { id: 'lendas-mundo', icon: 'fa-book-dead', label: 'Lendas do Mundo', render: () => window.showTab('lendas-mundo-content') },
-        { id: 'npcs-geral', icon: 'fa-users', label: 'NPCs Importantes', render: () => window.showTab('npcs-geral-content') },
-        { id: 'teia-conexoes', icon: 'fa-network-wired', label: 'Teia de Conexões', render: () => window.showTab('teia-conexoes-content') },
-        { id: 'bestiario', icon: 'fa-dragon', label: 'Bestiário', render: () => window.showTab('bestiario-content') }
-    ],
-    'Manual e Regras': [
-        { id: 'manual-geral', icon: 'fa-book-open', label: 'Bases e Manual', render: () => window.showTab('manual-geral-content') },
-        { id: 'racas', icon: 'fa-dna', label: 'Raças', render: () => window.showTab('racas-content') },
-        { id: 'classes', icon: 'fa-khanda', label: 'Classes', render: () => window.showTab('classes-content') },
-        { id: 'subclasses', icon: 'fa-project-diagram', label: 'Subclasses', render: () => window.showTab('subclasses-content') },
-        { id: 'habilidades-regras', icon: 'fa-book-open', label: 'Habilidades', render: () => window.showTab('habilidades-regras-content') },
-        { id: 'profissoes-regras', icon: 'fa-hammer', label: 'Profissões', render: () => window.showTab('profissoes-regras-content') }
-    ],
-    'Ao Mestre': [
-        // { id: 'comandos-mestre', icon: 'fa-crown', label: 'Comandos Mestre', render: () => window.showTab('comandos-mestre-content') },
-        { id: 'comandos-dash-mestre', icon: 'fa-chess-board', label: 'Dash Mestre', render: () => window.showTab('comandos-dash-mestre-content') },
-        { id: 'criar-historias', icon: 'fa-project-diagram', label: 'Criar Histórias', render: () => window.showTab('criar-historias-content') },
-        { id: 'cadastro-npcs', icon: 'fa-user-plus', label: 'Cad. NPCs', render: () => window.showTab('cadastro-npcs-content') },
-        //{ id: 'blank', icon: 'fa-tools', label: 'Cad. Crafts', render: () => window.renderBlankPage('Cad. Crafts') },
-        { id: 'cadastro-monstros', icon: 'fa-dragon', label: 'Cad. Monstros', render: () => window.showTab('cadastro-monstros-content') },
-        { id: 'cadastro-itens', icon: 'fa-gem', label: 'Cad. Itens', render: () => window.showTab('cadastro-itens-content') },
-        { id: 'cadastro-sets-especiais', icon: 'fa-layer-group', label: 'Cad. Sets Especiais', render: () => window.showTab('cadastro-sets-especiais-content') },
-        { id: 'cadastro-craft', icon: 'fa-tools', label: 'Engenharia Craft', render: () => window.showTab('cadastro-craft-content'), requiresAdmin: true },
-        { id: 'cadastro-pets', icon: 'fa-paw', label: 'Gestor Bestiário', render: () => window.showTab('cadastro-pets-content'), requiresAdmin: true },
-        { id: 'cadastro-reputacao', icon: 'fa-chess-rook', label: 'Gestor Império', render: () => window.showTab('cadastro-reputacao-content'), requiresAdmin: true },
-        { id: 'lore-personagens', icon: 'fa-scroll', label: 'Lore Personagens', render: () => window.showTab('lore-personagens-content') },
-        { id: 'drops-monstros', icon: 'fa-gift', label: 'Drops Monstros', render: () => window.showTab('drops-monstros-content') },
-        { id: 'mapa-mundial', icon: 'fa-map', label: 'Mapa (Fog of War)', render: () => window.showTab('mapa-mundial-content') }
-        
-
-    ],
-    'Painel Admin': [
-
-        { id: 'cadastro-npcs', icon: 'fa-user-plus', label: 'Cad. NPCs', render: () => window.showTab('cadastro-npcs-content') },
-        { id: 'drops-monstros', icon: 'fa-gift', label: 'Drops Monstros', render: () => window.showTab('drops-monstros-content'), requiresAdmin: true },
-        { id: 'cadastro-itens', icon: 'fa-gem', label: 'Cad. Itens', render: () => window.showTab('cadastro-itens-content') },
-        { id: 'cadastro-sets-especiais', icon: 'fa-layer-group', label: 'Cad. Sets Especiais', render: () => window.showTab('cadastro-sets-especiais-content') },
-        { id: 'backoffice', icon: 'fa-database', label: 'Backoffice', render: () => window.showTab('backoffice-content'), requiresAdmin: true },
-        { id: 'backups', icon: 'fa-server', label: 'Backups', render: () => window.showTab('backups-content'), requiresAdmin: true },
-        { id: 'cadastro-constelacoes', icon: 'fa-project-diagram', label: 'Matriz de Estrelas', render: () => window.showTab('cadastro-constelacoes-content'), requiresAdmin: true },
-        { id: 'cadastro-craft', icon: 'fa-tools', label: 'Engenharia Craft', render: () => window.showTab('cadastro-craft-content'), requiresAdmin: true },
-        { id: 'cadastro-deuses', icon: 'fa-om', label: 'Panteão Divino', render: () => window.showTab('cadastro-deuses-content'), requiresAdmin: true },
-        { id: 'cadastro-ego', icon: 'fa-gavel', label: 'Forja Espiritual', render: () => window.showTab('cadastro-ego-content'), requiresAdmin: true },
-        { id: 'cadastro-lojas', icon: 'fa-coins', label: 'Engine Econômica', render: () => window.showTab('cadastro-lojas-content'), requiresAdmin: true },
-        { id: 'cadastro-noticias', icon: 'fa-newspaper', label: 'Diário Mestre', render: () => window.showTab('cadastro-noticias-content'), requiresAdmin: true },
-        { id: 'cadastro-pets', icon: 'fa-paw', label: 'Gestor Bestiário', render: () => window.showTab('cadastro-pets-content'), requiresAdmin: true },
-        { id: 'cadastro-reputacao', icon: 'fa-chess-rook', label: 'Gestor Império', render: () => window.showTab('cadastro-reputacao-content'), requiresAdmin: true },
-        { id: 'firebase-muda-all', icon: 'fa-biohazard', label: 'Injeção DB', render: () => window.showTab('firebase-muda-all-content'), requiresAdmin: true },
-        { id: 'firebase-muda-if', icon: 'fa-filter', label: 'Mutação DB (IF)', render: () => window.showTab('firebase-muda-if-content'), requiresAdmin: true },
-        { id: 'gerar-tabela-xp', icon: 'fa-chart-line', label: 'Engine de Níveis', render: () => window.showTab('gerar-tabela-xp-content'), requiresAdmin: true },
-        { id: 'mapa-mundial', icon: 'fa-map', label: 'Mapa (Fog of War)', render: () => window.showTab('mapa-mundial-content'), requiresAdmin: true },
-        { id: 'cadastro-users', icon: 'fa-users-cog', label: 'Controle de Usuários', render: () => window.showTab('cadastro-users-content'), requiresAdmin: true }
-    ],
-    'Ao Jogador': [
-        { id: 'simular-ficha', icon: 'fa-flask', label: 'Simular Ficha', render: () => window.showTab('simular-ficha-content') },
-        { id: 'ficha-menu', icon: 'fa-id-card', label: 'Ficha de Personagem', render: () => window.openFichaPersonagemMenu() },
-        { id: 'blank', icon: 'fa-images', label: 'Galeria de Imagens', render: () => window.renderBlankPage('Galeria de Imagens') }
-    ],
-    'Atualizações': [
-        { id: 'atualizacoes-novidades', icon: 'fa-bullhorn', label: 'Novidades', render: () => window.showTab('atualizacoes-novidades-content') }]
+// --- ARQUITETURA DE MENUS ---
+// Derivada de js/core/rotas.js (MENUS lista ids de rotas por grupo). Cada item do menu
+// chama window.showTab(id), que navega pela URL real da rota.
+const itemDeMenu = (id) => {
+    const rota = rotaPorId(id);
+    if (!rota) return null;
+    return { id: rota.id, icon: rota.icone, label: rota.label, papel: rota.papel, render: () => window.showTab(rota.id) };
 };
+const MASTER_ARCHITECTURE = Object.fromEntries(
+    Object.entries(MENUS).filter(([g]) => g !== 'Ficha').map(([grupo, ids]) => [grupo, ids.map(itemDeMenu).filter(Boolean)])
+);
+// Atalho "Ficha de Personagem" no menu Ao Jogador: abre a ficha e troca para o menu da ficha
+MASTER_ARCHITECTURE['Ao Jogador'] = MASTER_ARCHITECTURE['Ao Jogador'].map(it =>
+    it.id === 'painel-fichas' ? { ...it, icon: 'fa-id-card', label: 'Ficha de Personagem' } : it
+);
 
-// --- AS 16 ABAS DA FICHA ---
-const FICHA_TABS = [
-    { id: 'painel-fichas', icon: 'fa-user', label: 'Painel de Ficha', render: () => window.showTab('painel-fichas') },
-    //{ id: 'rolagem-dados', icon: 'fa-dice-d20', label: 'Rolagem de Dados', render: () => window.showTab('rolagem-dados') },
-    { id: 'minhas-habilidades', icon: 'fa-fire', label: 'Minhas Habilidades', render: () => window.showTab('minhas-habilidades') },
-    { id: 'mochila', icon: 'fa-briefcase', label: 'Mochila', render: () => window.showTab('mochila') }, { id: 'itens-equipados', icon: 'fa-tshirt', label: 'Itens Equipados', render: () => window.showTab('itens-equipados') },
-    { id: 'calculadora-atributos', icon: 'fa-chart-bar', label: 'Status Base', render: () => window.showTab('calculadora-atributos') },
-    { id: 'constelacao', icon: 'fa-star', label: 'Constelação', render: () => window.showTab('constelacao') },
-    { id: 'crafting', icon: 'fa-hammer', label: 'Oficina de Criação', render: () => window.showTab('crafting') },
-    { id: 'extracao', icon: 'fa-recycle', label: 'Extração e Reciclagem', render: () => window.showTab('extracao') },
-    { id: 'colecao-craft', icon: 'fa-book-atlas', label: 'Diário de Coleção', render: () => window.showTab('colecao-craft') },
-    { id: 'arma-espiritual', icon: 'fa-ghost', label: 'Arma Espiritual', render: () => window.showTab('arma-espiritual') },
-    { id: 'meus-pets', icon: 'fa-dragon', label: 'Meus Pets', render: () => window.showTab('meus-pets') },
-    { id: 'recursos-reputacao', icon: 'fa-crown', label: 'Império (Recursos)', render: () => window.showTab('recursos-reputacao') },
-    { id: 'comercio', icon: 'fa-coins', label: 'Comércio Local', render: () => window.showTab('comercio') },
-    { id: 'mapa-movimento', icon: 'fa-map-marked-alt', label: 'Mapa Mundi', render: () => window.showTab('mapa-movimento') },
-    { id: 'arena-combate', icon: 'fa-chess-board', label: 'Arena de Combate', render: () => window.showTab('arena-combate') }
-];
+// --- AS ABAS DA FICHA ---
+const FICHA_TABS = MENUS['Ficha'].map(itemDeMenu).filter(Boolean);
 
 // Modo jogador (celular): só as abas da ficha, numa barra inferior. Ver js/mobile/modoJogador.js
 iniciarModoJogador(FICHA_TABS);
 
 window.openFichaPersonagemMenu = function (autoClick = true) {
     localStorage.setItem('ultimoMenuAcessado', 'Ficha'); // Salva o menu no cache
+    grupoMenuAtual = 'Ficha';
     populateSidebar(FICHA_TABS, true);
+    // Visual do topo: "Ao Jogador" fica ativo
+    pintarBotoesDoTopo('Ao Jogador');
 
-    if (autoClick) {
-        setTimeout(() => {
-            const botoesSidebar = document.querySelectorAll('#sub-menu-bar button');
-            if (botoesSidebar[1]) botoesSidebar[1].click();
-        }, 10);
-    }
+    if (autoClick) window.showTab('painel-fichas');
 };
 
-window.setMasterContext = function (menuName, autoClick = true) {
-    localStorage.setItem('ultimoMenuAcessado', menuName);
-
+/** Pinta o botão ativo do menu superior (cores especiais para Mestre/Admin). */
+function pintarBotoesDoTopo(menuName) {
     document.querySelectorAll('#global-top-nav button.master-nav-btn').forEach(b => {
         const txt = b.textContent.trim();
         const isActive = txt.startsWith(menuName);
 
-        // Remove estados visuais ativos
-        b.classList.remove('bg-amber-600', 'text-black', 'border-amber-500', 'bg-red-600', 'bg-purple-500', 'shadow-inner');
+        b.classList.remove('bg-amber-600', 'text-black', 'border-amber-500', 'bg-red-600', 'bg-purple-500', 'bg-purple-400', 'border-purple-300', 'border-red-500', 'shadow-inner');
 
         if (!isActive) {
             b.classList.add('bg-slate-800');
-            // Mantém as cores especiais mesmo inativo
             if (txt.includes('Mestre')) {
                 b.classList.add('text-red-500', 'border-red-900/50');
                 b.classList.remove('text-amber-500', 'text-slate-300', 'border-slate-700');
@@ -659,28 +305,26 @@ window.setMasterContext = function (menuName, autoClick = true) {
                 b.classList.remove('text-amber-500', 'text-red-500', 'text-purple-400');
             }
         } else {
-            // Aplica estado Ativo
             b.classList.remove('bg-slate-800', 'text-slate-300', 'text-red-500', 'text-purple-400', 'border-slate-700', 'border-red-900/50', 'border-purple-900/50');
             b.classList.add('text-black', 'shadow-inner');
-
-            if (txt.includes('Mestre')) {
-                b.classList.add('bg-red-600', 'border-red-500');
-            } else if (txt.includes('Admin')) {
-                b.classList.add('bg-purple-400', 'border-purple-300');
-            } else {
-                b.classList.add('bg-amber-600', 'border-amber-500');
-            }
+            if (txt.includes('Mestre')) b.classList.add('bg-red-600', 'border-red-500');
+            else if (txt.includes('Admin')) b.classList.add('bg-purple-400', 'border-purple-300');
+            else b.classList.add('bg-amber-600', 'border-amber-500');
         }
     });
+}
 
-    if (MASTER_ARCHITECTURE[menuName]) {
-        populateSidebar(MASTER_ARCHITECTURE[menuName], false);
-        if (autoClick) {
-            setTimeout(() => {
-                const firstBtn = document.querySelector('#sub-menu-bar button');
-                if (firstBtn) firstBtn.click();
-            }, 10);
-        }
+window.setMasterContext = function (menuName, autoClick = true) {
+    if (!MASTER_ARCHITECTURE[menuName]) menuName = 'Início';
+    localStorage.setItem('ultimoMenuAcessado', menuName);
+    grupoMenuAtual = menuName;
+    pintarBotoesDoTopo(menuName);
+    populateSidebar(MASTER_ARCHITECTURE[menuName], false);
+
+    if (autoClick) {
+        // Abre a primeira tela do grupo que o papel atual pode ver
+        const primeira = MASTER_ARCHITECTURE[menuName].find(it => podeAcessar(rotaPorId(it.id), { papel: globalState.userRole, isAdmin: globalState.isAdmin }).ok);
+        if (primeira) window.showTab(primeira.id);
     }
 };
 
@@ -704,35 +348,23 @@ function populateSidebar(subAbaArray, isFichaMenu = false) {
         sidebar.appendChild(div);
     }
 
+    const contexto = { papel: globalState.userRole, isAdmin: globalState.isAdmin };
     subAbaArray.forEach(subAba => {
-
-        if (subAba.requiresAdmin && globalState.userRole !== 'admin') return;
+        // Só mostra o que o papel atual pode abrir (a rota também é protegida em navegar())
+        if (!podeAcessar(rotaPorId(subAba.id), contexto).ok) return;
 
         const btn = document.createElement('button');
         btn.dataset.tabId = subAba.id;
-        // Layout de botão expansivo (ícone na esquerda, texto que acompanha)
+        const rota = rotaPorId(subAba.id);
+        if (rota?.path) btn.title = rota.path;
         btn.className = "w-full h-11 flex items-center justify-start px-4 text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-all border-l-4 border-transparent shrink-0";
         btn.innerHTML = `
             <i class="fas ${subAba.icon} text-[1.1rem] transition-colors w-6 text-center shrink-0"></i>
             <span class="ml-3 font-bold uppercase tracking-widest text-[10px] whitespace-nowrap overflow-hidden text-ellipsis">${subAba.label}</span>
         `;
-
         btn.onclick = () => {
-            const defaultView = document.getElementById('default-view');
-            if (defaultView) defaultView.classList.add('hidden');
-
-            document.querySelectorAll('#sub-menu-bar button').forEach(b => {
-                if (!b.classList.contains('text-red-500')) {
-                    b.classList.remove('bg-slate-800', 'border-amber-500', 'text-amber-500');
-                    b.classList.add('text-slate-400', 'border-transparent');
-                    b.querySelector('i')?.classList.replace('text-amber-500', 'text-slate-400');
-                }
-            });
-
-            btn.classList.add('bg-slate-800', 'border-amber-500', 'text-amber-500');
-            btn.classList.remove('text-slate-400', 'border-transparent');
-            btn.querySelector('i')?.classList.replace('text-slate-400', 'text-amber-500');
-
+            document.getElementById('default-view')?.classList.add('hidden');
+            marcarBotaoAtivoNoSubMenu(subAba.id);
             subAba.render();
         };
         sidebar.appendChild(btn);
@@ -743,7 +375,7 @@ function populateSidebar(subAbaArray, isFichaMenu = false) {
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.master-nav-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const text = e.target.textContent.trim();
+            const text = e.currentTarget.textContent.trim();
             let targetContext = 'Início';
             if (text.includes('Mundo')) targetContext = 'O Mundo';
             if (text.includes('Manual')) targetContext = 'Manual e Regras';
@@ -756,6 +388,25 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+/** Rota inicial após o login: URL atual → destino guardado antes do login Google →
+ *  atalho ?grimorio → última tela visitada → Início. */
+function rotaInicial() {
+    const posLogin = sessionStorage.getItem('kz-rota-pos-login');
+    if (posLogin) {
+        sessionStorage.removeItem('kz-rota-pos-login');
+        const r = rotaPorPath(posLogin);
+        if (r) return r.id;
+    }
+
+    if (new URLSearchParams(window.location.search).get('grimorio') || sessionStorage.getItem('kz-grimorio')) return 'criar-historias';
+
+    const daUrl = rotaPorPath(location.pathname);
+    if (daUrl) return daUrl.id;
+
+    const ultima = rotaPorId(localStorage.getItem('ultimaAbaAcessada'));
+    return ultima ? ultima.id : 'inicio';
+}
 
 // Inicialização Principal
 onAuthStateChanged(auth, async (user) => {
@@ -822,43 +473,15 @@ onAuthStateChanged(auth, async (user) => {
 
         window.renderSidebarDice(); // Renderiza os dados físicos na lateral
 
-        if (typeof setupMochilaListeners === 'function') setupMochilaListeners();
-        if (typeof setupConstelacaoListeners === 'function') setupConstelacaoListeners();
-        if (typeof setupCraftingListeners === 'function') setupCraftingListeners();
-        if (typeof setupExtracaoListeners === 'function') setupExtracaoListeners();
+        // Os listeners das abas da ficha (mochila, constelação, oficina, extração) são
+        // ligados pelo roteador na primeira vez que cada módulo é carregado (rotas.js → aoCarregar).
 
-        // RECUPERA MEMÓRIA DO CACHE OU DEFAULTS PARA O INÍCIO
-        let ultimoMenu = localStorage.getItem('ultimoMenuAcessado') || 'Início';
-        let ultimaAba = localStorage.getItem('ultimaAbaAcessada') || 'inicio-content';
-
-        // Atalho ?grimorio=importar — abre direto o Grimório (Ao Mestre → Criar Histórias)
-        // com o modal de importação; usado por quem importa campanhas por texto (ex.: IA).
-        if (new URLSearchParams(window.location.search).get('grimorio') || sessionStorage.getItem('kz-grimorio')) {
-            ultimoMenu = 'Ao Mestre';
-            ultimaAba = 'criar-historias-content';
-        }
-
-        if (ultimoMenu === 'Ficha') {
-            // Simula a seleção visual do "Ao Jogador" no topo, mas carrega o menu da Ficha
-            document.querySelectorAll('#global-top-nav button.master-nav-btn').forEach(b => {
-                const isJogador = b.textContent.trim().startsWith('Ao Jogador');
-                b.classList.toggle('border-amber-500', isJogador);
-                b.classList.toggle('text-amber-500', isJogador);
-                b.classList.toggle('bg-slate-800', !isJogador);
-                b.classList.toggle('bg-amber-600', isJogador);
-                b.classList.toggle('text-black', isJogador);
-                b.classList.toggle('text-slate-300', !isJogador);
-            });
-            window.openFichaPersonagemMenu(false); // false = previne o auto-clique
-        } else {
-            window.setMasterContext(ultimoMenu, false); // false = previne o auto-clique
-        }
-
-        // Abre exatamente a aba que o utilizador estava a ver antes de dar F5
-        setTimeout(() => window.showTab(ultimaAba), 200);
+        // Abre a tela pedida pela URL (ou a última visitada); o menu lateral acompanha a rota.
+        // `replace` para não duplicar a entrada no histórico.
+        await navegar(rotaInicial(), { replace: true });
 
         // Celular / preferência salva: entra no modo jogador (shell só com a ficha)
-        setTimeout(() => restaurarModoJogador(), 260);
+        setTimeout(() => restaurarModoJogador(), 60);
 
     } else {
         globalState.currentUser = null;
@@ -870,6 +493,8 @@ onAuthStateChanged(auth, async (user) => {
         globalState.selectedCharacterData = null;
         globalState.cache.personagens.clear();
         globalState.cache.all_personagens.clear();
+        rotaAtual = null;
+        grupoMenuAtual = null;
     }
 });
 
@@ -1026,8 +651,6 @@ async function preencherCachesEstaticos() {
     if (!globalState.cache.tabelaXpPet) {
         try { const d = await getDoc(doc(db, "rpg_tabelaXpPet", "padrao")); if (d.exists()) globalState.cache.tabelaXpPet = d.data(); } catch (e) { }
     }
-
-    if (typeof renderSlotsEquipamento === 'function') renderSlotsEquipamento();
 }
 
 async function preencherCacheTodosPersonagens() {
@@ -1166,11 +789,8 @@ function handleCharacterSelect(id) {
         renderHeaderWidget();
         if (window.updateGlobalBars) window.updateGlobalBars();
 
-        let activeTab = 'painel-fichas';
-        document.querySelectorAll('.tab-content').forEach(c => {
-            if (!c.classList.contains('hidden')) activeTab = c.id.replace('-content', '');
-        });
-        if (activeTab === 'painel-fichas') renderPainelFichas();
+        // Sem personagem: as abas da ficha voltam a mostrar o aviso (ou a lista de fichas)
+        if (rotaAtual?.grupo === 'Ficha') rerenderizarRotaAtual();
         return;
     }
 
@@ -1186,30 +806,19 @@ function handleCharacterSelect(id) {
             globalState.selectedCharacterData = await gatherAllCharacterData(id);
             if (window.updateGlobalBars) window.updateGlobalBars();
 
-            let activeTab = 'painel-fichas';
-            document.querySelectorAll('.tab-content').forEach(c => {
-                if (!c.classList.contains('hidden')) activeTab = c.id.replace('-content', '');
-            });
-
-            // Recarrega a aba que o usuário estava visualizando
-            if (activeTab === 'painel-fichas') {
+            // Recarrega a aba da ficha que o usuário está vendo (a cada atualização da ficha).
+            // Abas que redesenham o próprio esqueleto a cada chamada são re-renderizadas
+            // pela rota; as demais seguem o mesmo caminho (render é idempotente nelas).
+            const abaAtual = rotaAtual?.id;
+            if (!abaAtual || rotaAtual.grupo !== 'Ficha') return;
+            if (abaAtual === 'painel-fichas') {
                 if (!document.getElementById('editor-nome')) window.renderFichaEditor(id);
+                return;
             }
-            else if (activeTab === 'constelacao') renderConstelacaoTab();
-            else if (activeTab === 'arma-espiritual') renderArmaEspiritualTab();
-            else if (activeTab === 'meus-pets') renderPetsTab();
-            else if (activeTab === 'itens-equipados') renderItensEquipados();
-            else if (activeTab === 'calculadora-atributos') renderCalculadoraAtributos();
-            else if (activeTab === 'mochila') renderMochila();
-            else if (activeTab === 'minhas-habilidades') {
-                renderMinhasHabilidades();
-                if (window.renderSkillUsageLogs) window.renderSkillUsageLogs();
-            }
-            else if (activeTab === 'calculadora-combate') renderCalculadoraCombate();
-            else if (activeTab === 'recursos-reputacao') renderReputacaoTab();
-            else if (activeTab === 'comercio') {
-                if (globalState.commerce) globalState.commerce.sellableCache = null;
-                renderComercioTab();
+            const REATIVAS = new Set(['constelacao', 'arma-espiritual', 'meus-pets', 'itens-equipados', 'calculadora-atributos', 'mochila', 'minhas-habilidades', 'calculadora-combate', 'recursos-reputacao', 'comercio']);
+            if (REATIVAS.has(abaAtual)) {
+                if (abaAtual === 'comercio' && globalState.commerce) globalState.commerce.sellableCache = null;
+                rerenderizarRotaAtual();
             }
         }
     });
