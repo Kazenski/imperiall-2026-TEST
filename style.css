@@ -2055,6 +2055,22 @@ h1, h2, h3, h4, h5, h6, .rpg-title { font-family: 'Cinzel', serif; }
 #kz-env-badge:hover { opacity: 1; }
 
 /* =========================================================================
+   DASH MESTRE — Painel da Sessão em tela cheia (projetar na sala)
+   ========================================================================= */
+#gm-dashboard-content:fullscreen {
+    background: #020617; padding: 2rem 2.5rem; overflow-y: auto;
+}
+#gm-dashboard-content:fullscreen #gm-dashboard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 1.5rem;
+}
+#gm-dashboard-content:fullscreen .gm-card__nome { font-size: 2rem; }
+#gm-dashboard-content:fullscreen .gm-card__foto { width: 7rem; height: 7rem; }
+#gm-dashboard-content:fullscreen .gm-stat__valor { font-size: 3rem; }
+#gm-dashboard-content:fullscreen .gm-stat__rotulo { font-size: .85rem; }
+#gm-dashboard-content:fullscreen .gm-stat__barra { height: .6rem; }
+#gm-dashboard-content:fullscreen #gm-btn-projetar i::before { content: "\f066"; } /* fa-compress */
+
+/* =========================================================================
    MODO JOGADOR (celular) — js/mobile/modoJogador.js
    Só vale com body.modo-jogador: esconde nav/menus do site e mostra
    cabeçalho compacto + conteúdo da aba + barra inferior rolável.

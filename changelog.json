@@ -1,8 +1,90 @@
 {
-  "geradoEm": "2026-12-08T19:47:02+00:00",
-  "versaoAtual": "2.5.0",
-  "totalEntradas": 10,
+  "geradoEm": "2026-12-09T13:02:58+00:00",
+  "versaoAtual": "2.6.0",
+  "totalEntradas": 11,
   "entradas": [
+    {
+      "versao": "2.6.0",
+      "data": "2026-12-09",
+      "autor": "",
+      "escopo": "Dash Mestre: moedas corrigidas (cada moeda isolada, quantidade livre), Injetor de Itens com os itens certos e suas imagens, e Painel da Sessão sem exigir alvo, com cartões grandes e **modo Projetar** (tela cheia) para a sala de aula. Sem mudança no banco. **MINOR**.",
+      "arquivos": [
+        "js/aoMestre/comandosDashMestre.js, style.css, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Corrigido",
+          "chave": "corrigido",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Economia & Rep. — moedas**: `COINS.GOLD/SILVER/BRONZE` são objetos `{id, val, name}` e eram usados direto como chave → `mochila.[object Object]`. Qualquer +10 somava num campo fantasma único e as três moedas exibiam o mesmo valor; Orbes usava `COINS.ORB` (inexistente → `mochila.undefined`). Agora usa `.id` e `CURRENCY_ID`. A tela avisa quando a ficha tem saldos fantasmas e oferece **Limpar**."
+                ],
+                [
+                  "li",
+                  "**Injetor de Itens — imagens**: carregava `rpg_itensCraftados` (receitas: sem imagem, `itemId` apontando para o item real) e não carregava `rpg_itensMochila`. Além do ícone de upload, injetaria o id de uma receita na mochila. Passa a carregar `rpg_itensCadastrados` + `rpg_itensMochila` (mesmas coleções da Mochila do jogador), com origem/rank no cartão e fallback de imagem."
+                ],
+                [
+                  "li",
+                  "**Painel da Sessão** não depende mais do \"Foco Divino (Alvo)\": a trava por alvo vale só para as outras abas (`ABAS_SEM_ALVO`)."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Bolsa de Moedas**: campo de quantidade por moeda (Ouro, Prata, Cobre, Orbes) com botões **−/+**; confirma antes de zerar um saldo insuficiente; reflete na hora."
+                ],
+                [
+                  "li",
+                  "**Painel da Sessão para projeção**: cartões maiores (foto 96 px, nome 2xl, valores 3xl), **nível**, **HP/MP com máximo real e barra** (mesma calculadora da ficha: raça + classe + itens + constelação) e ATK/DEF/EVA finais; botão **Projetar** (Fullscreen API) com CSS `:fullscreen` que amplia ainda mais (valores 3rem, grade auto-fill 420 px). Selecionar um cartão não re-renderiza os demais."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Conferido por leitura que Painel de Ficha (`imageUrls[imagemPrincipal]`), Mochila e Itens Equipados (`imagemUrl` do cache `rpg_itensCadastrados` + `rpg_itensMochila`) usam os campos certos — o problema era só no Dash Mestre."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Dash Mestre: moedas corrigidas (cada moeda isolada, quantidade livre)…"
+    },
     {
       "versao": "2.5.0",
       "data": "2026-12-08",

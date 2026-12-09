@@ -2,6 +2,25 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.6.0] — 2026-12-09
+### Escopo
+Dash Mestre: moedas corrigidas (cada moeda isolada, quantidade livre), Injetor de Itens com os itens certos e suas imagens, e Painel da Sessão sem exigir alvo, com cartões grandes e **modo Projetar** (tela cheia) para a sala de aula. Sem mudança no banco. **MINOR**.
+
+### Corrigido
+- **Economia & Rep. — moedas**: `COINS.GOLD/SILVER/BRONZE` são objetos `{id, val, name}` e eram usados direto como chave → `mochila.[object Object]`. Qualquer +10 somava num campo fantasma único e as três moedas exibiam o mesmo valor; Orbes usava `COINS.ORB` (inexistente → `mochila.undefined`). Agora usa `.id` e `CURRENCY_ID`. A tela avisa quando a ficha tem saldos fantasmas e oferece **Limpar**.
+- **Injetor de Itens — imagens**: carregava `rpg_itensCraftados` (receitas: sem imagem, `itemId` apontando para o item real) e não carregava `rpg_itensMochila`. Além do ícone de upload, injetaria o id de uma receita na mochila. Passa a carregar `rpg_itensCadastrados` + `rpg_itensMochila` (mesmas coleções da Mochila do jogador), com origem/rank no cartão e fallback de imagem.
+- **Painel da Sessão** não depende mais do "Foco Divino (Alvo)": a trava por alvo vale só para as outras abas (`ABAS_SEM_ALVO`).
+
+### Adicionado
+- **Bolsa de Moedas**: campo de quantidade por moeda (Ouro, Prata, Cobre, Orbes) com botões **−/+**; confirma antes de zerar um saldo insuficiente; reflete na hora.
+- **Painel da Sessão para projeção**: cartões maiores (foto 96 px, nome 2xl, valores 3xl), **nível**, **HP/MP com máximo real e barra** (mesma calculadora da ficha: raça + classe + itens + constelação) e ATK/DEF/EVA finais; botão **Projetar** (Fullscreen API) com CSS `:fullscreen` que amplia ainda mais (valores 3rem, grade auto-fill 420 px). Selecionar um cartão não re-renderiza os demais.
+
+### Arquivos tocados
+- js/aoMestre/comandosDashMestre.js, style.css, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Conferido por leitura que Painel de Ficha (`imageUrls[imagemPrincipal]`), Mochila e Itens Equipados (`imagemUrl` do cache `rpg_itensCadastrados` + `rpg_itensMochila`) usam os campos certos — o problema era só no Dash Mestre.
+
 ## [v2.5.0] — 2026-12-08
 ### Escopo
 Modo jogador (celular): rodada de UI/UX nas abas Início, Painel de Ficha, Mochila, Constelação, Oficina de Criação, Extração e Mapa Mundi; correção do "bloco escuro" que aparecia no fim de todas as abas; constelação arrastável por toque. Sem mudança no banco. **MINOR**.

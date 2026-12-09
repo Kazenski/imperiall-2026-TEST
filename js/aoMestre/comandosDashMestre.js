@@ -1,7 +1,22 @@
 import { db } from '../core/firebase.js';
 import { collection, getDocs, doc, onSnapshot, updateDoc, deleteDoc, increment, deleteField, query, orderBy, writeBatch } from '../core/firebase.js';
 import { escapeHTML } from '../core/utils.js';
-import { COINS } from '../core/state.js'; // Moedas puxadas diretamente do seu state!
+import { COINS, CURRENCY_ID, globalState } from '../core/state.js'; // Moedas puxadas diretamente do seu state!
+import { calculateMainStats, getFomeDebuffMultiplier } from '../core/calculos.js';
+
+// Ids reais das moedas na mochila. COINS.X é um OBJETO {id, val, name}: usar o objeto
+// direto como chave virava `mochila.[object Object]` (bug: +10 em qualquer moeda somava
+// num único campo fantasma e as três exibiam o mesmo valor). Orbe não existe em COINS.
+const MOEDAS = {
+    gold:   { id: COINS.GOLD.id,   nome: 'Ouro' },
+    silver: { id: COINS.SILVER.id, nome: 'Prata' },
+    bronze: { id: COINS.BRONZE.id, nome: 'Cobre' },
+    orbs:   { id: CURRENCY_ID,     nome: 'Orbes da Ascensão' }
+};
+// Chaves fantasmas que o bug antigo pode ter deixado na mochila dos jogadores
+const CHAVES_FANTASMAS = ['[object Object]', 'undefined'];
+// Abas do Dash que NÃO dependem de um alvo selecionado
+const ABAS_SEM_ALVO = new Set(['gm-dashboard']);
 
 let gmState = { 
     targetId: null, 
@@ -133,44 +148,44 @@ export async function renderComandosDashMestreTab() {
                     
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div class="bg-slate-800/50 border border-slate-700 p-6 rounded-2xl">
-                            <h3 class="font-cinzel text-xl text-white mb-6 border-b border-slate-600 pb-2">Bolsa de Moedas</h3>
-                            <div class="space-y-4">
-                                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-700 shadow-inner">
-                                    <span class="text-yellow-500 font-bold font-cinzel tracking-widest uppercase">Ouro</span>
-                                    <div class="flex gap-3 items-center">
-                                        <button onclick="window.gmDashTools.modMoney('gold', -10)" class="px-3 py-1 bg-slate-700 hover:bg-red-900/50 rounded font-mono border border-slate-600 text-sm transition-colors">-10</button>
-                                        <span id="disp-gold" class="font-mono w-20 text-center text-white font-black text-xl">0</span>
-                                        <button onclick="window.gmDashTools.modMoney('gold', 10)" class="px-3 py-1 bg-slate-700 hover:bg-emerald-900/50 rounded font-mono border border-slate-600 text-sm transition-colors">+10</button>
+                            <h3 class="font-cinzel text-xl text-white mb-2 border-b border-slate-600 pb-2">Bolsa de Moedas</h3>
+                            <p class="text-[11px] text-slate-500 mb-5">Digite a quantidade e use <b class="text-emerald-400">+</b> para dar ou <b class="text-red-400">−</b> para tirar. Cada moeda é alterada sozinha.</p>
+                            <div class="space-y-3">
+                                ${[
+                                    ['gold', 'Ouro', 'text-yellow-500', 10],
+                                    ['silver', 'Prata', 'text-slate-300', 10],
+                                    ['bronze', 'Cobre', 'text-orange-600', 50]
+                                ].map(([tipo, nome, cor, padrao]) => `
+                                <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 shadow-inner flex flex-wrap items-center gap-3">
+                                    <div class="flex items-baseline gap-3 min-w-[9rem]">
+                                        <span class="${cor} font-bold font-cinzel tracking-widest uppercase">${nome}</span>
+                                        <span id="disp-${tipo}" class="font-mono text-white font-black text-2xl">0</span>
                                     </div>
-                                </div>
-                                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-700 shadow-inner">
-                                    <span class="text-slate-300 font-bold font-cinzel tracking-widest uppercase">Prata</span>
-                                    <div class="flex gap-3 items-center">
-                                        <button onclick="window.gmDashTools.modMoney('silver', -10)" class="px-3 py-1 bg-slate-700 hover:bg-red-900/50 rounded font-mono border border-slate-600 text-sm transition-colors">-10</button>
-                                        <span id="disp-silver" class="font-mono w-20 text-center text-white font-black text-xl">0</span>
-                                        <button onclick="window.gmDashTools.modMoney('silver', 10)" class="px-3 py-1 bg-slate-700 hover:bg-emerald-900/50 rounded font-mono border border-slate-600 text-sm transition-colors">+10</button>
+                                    <div class="flex items-center gap-2 ml-auto">
+                                        <button type="button" onclick="window.gmDashTools.modMoney('${tipo}', -1)" title="Tirar" class="w-10 h-10 bg-slate-800 hover:bg-red-900/60 rounded-lg font-mono border border-slate-600 text-red-400 text-lg font-bold transition-colors">−</button>
+                                        <input type="number" id="gm-moeda-${tipo}" value="${padrao}" min="1" step="1" class="w-24 bg-slate-950 border border-slate-600 p-2 rounded-lg text-center text-white font-mono text-lg outline-none focus:border-amber-500">
+                                        <button type="button" onclick="window.gmDashTools.modMoney('${tipo}', 1)" title="Dar" class="w-10 h-10 bg-slate-800 hover:bg-emerald-900/60 rounded-lg font-mono border border-slate-600 text-emerald-400 text-lg font-bold transition-colors">+</button>
                                     </div>
-                                </div>
-                                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-700 shadow-inner">
-                                    <span class="text-orange-600 font-bold font-cinzel tracking-widest uppercase">Bronze</span>
-                                    <div class="flex gap-3 items-center">
-                                        <button onclick="window.gmDashTools.modMoney('bronze', -50)" class="px-3 py-1 bg-slate-700 hover:bg-red-900/50 rounded font-mono border border-slate-600 text-sm transition-colors">-50</button>
-                                        <span id="disp-bronze" class="font-mono w-20 text-center text-white font-black text-xl">0</span>
-                                        <button onclick="window.gmDashTools.modMoney('bronze', 50)" class="px-3 py-1 bg-slate-700 hover:bg-emerald-900/50 rounded font-mono border border-slate-600 text-sm transition-colors">+50</button>
-                                    </div>
-                                </div>
+                                </div>`).join('')}
+                            </div>
+                            <div id="gm-moedas-fantasmas" class="hidden mt-4 bg-red-950/30 border border-red-900/60 rounded-xl p-3 text-xs text-red-300 flex flex-wrap items-center gap-3">
+                                <span class="flex-1"><i class="fas fa-triangle-exclamation mr-1"></i> Esta ficha tem saldos fantasmas deixados pelo bug antigo (<span id="gm-moedas-fantasmas-lista" class="font-mono"></span>). Eles não valem nada no jogo.</span>
+                                <button type="button" onclick="window.gmDashTools.limparMoedasFantasmas()" class="px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white rounded-lg font-bold uppercase tracking-widest text-[10px]">Limpar</button>
                             </div>
                         </div>
 
                         <div class="space-y-8">
                             <div class="bg-purple-900/10 border border-purple-900/50 p-6 rounded-2xl shadow-inner">
                                 <h3 class="font-cinzel text-xl text-purple-400 mb-6 border-b border-purple-900/50 pb-2">Moedas Místicas</h3>
-                                <div class="flex justify-between items-center bg-slate-950 p-4 rounded-xl border border-purple-900 shadow-inner">
-                                    <span class="text-purple-300 font-bold font-cinzel tracking-widest uppercase">Orbes da Ascensão</span>
-                                    <div class="flex gap-3 items-center">
-                                        <button onclick="window.gmDashTools.modMoney('orbs', -1)" class="px-4 py-2 bg-slate-800 hover:bg-red-900/50 rounded font-mono border border-slate-700 text-sm transition-colors">-1</button>
-                                        <span id="disp-orbs" class="font-mono w-16 text-center text-white font-black text-2xl">0</span>
-                                        <button onclick="window.gmDashTools.modMoney('orbs', 1)" class="px-4 py-2 bg-slate-800 hover:bg-emerald-900/50 rounded font-mono border border-slate-700 text-sm transition-colors">+1</button>
+                                <div class="bg-slate-950 p-4 rounded-xl border border-purple-900 shadow-inner flex flex-wrap items-center gap-3">
+                                    <div class="flex items-baseline gap-3 min-w-[9rem]">
+                                        <span class="text-purple-300 font-bold font-cinzel tracking-widest uppercase">Orbes</span>
+                                        <span id="disp-orbs" class="font-mono text-white font-black text-2xl">0</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 ml-auto">
+                                        <button type="button" onclick="window.gmDashTools.modMoney('orbs', -1)" title="Tirar" class="w-10 h-10 bg-slate-800 hover:bg-red-900/60 rounded-lg font-mono border border-slate-700 text-red-400 text-lg font-bold transition-colors">−</button>
+                                        <input type="number" id="gm-moeda-orbs" value="1" min="1" step="1" class="w-24 bg-slate-900 border border-slate-700 p-2 rounded-lg text-center text-white font-mono text-lg outline-none focus:border-purple-500">
+                                        <button type="button" onclick="window.gmDashTools.modMoney('orbs', 1)" title="Dar" class="w-10 h-10 bg-slate-800 hover:bg-emerald-900/60 rounded-lg font-mono border border-slate-700 text-emerald-400 text-lg font-bold transition-colors">+</button>
                                     </div>
                                 </div>
                             </div>
@@ -188,11 +203,14 @@ export async function renderComandosDashMestreTab() {
                 </div>
 
                 <div id="gm-dashboard-content" class="gm-tab-content hidden">
-                    <div class="flex justify-between items-center mb-10 border-b border-slate-700 pb-6">
-                        <h2 class="text-3xl font-cinzel text-sky-400 m-0 drop-shadow-md"><i class="fas fa-chess-board mr-3"></i> Painel Interativo</h2>
-                        <select id="gm-sessao-select" class="bg-slate-900/80 border-2 border-slate-600 p-3 rounded-xl text-slate-300 font-bold focus:outline-none focus:border-sky-500 shadow-inner w-64 transition-colors" onchange="window.gmDashTools.loadDashboardSession(this.value)">
-                            <option value="">-- Selecione a Sessão --</option>
-                        </select>
+                    <div class="flex flex-wrap justify-between items-center gap-4 mb-8 border-b border-slate-700 pb-6">
+                        <h2 class="text-3xl font-cinzel text-sky-400 m-0 drop-shadow-md"><i class="fas fa-chess-board mr-3"></i> Painel da Sessão</h2>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <select id="gm-sessao-select" class="bg-slate-900/80 border-2 border-slate-600 p-3 rounded-xl text-slate-300 font-bold focus:outline-none focus:border-sky-500 shadow-inner w-64 transition-colors" onchange="window.gmDashTools.loadDashboardSession(this.value)">
+                                <option value="">-- Selecione a Sessão --</option>
+                            </select>
+                            <button type="button" id="gm-btn-projetar" onclick="window.gmDashTools.toggleProjecao()" title="Tela cheia para projetar na sala" class="px-5 py-3 bg-slate-800 hover:bg-sky-900/60 border-2 border-slate-600 hover:border-sky-500 text-sky-300 font-bold rounded-xl uppercase tracking-widest text-xs transition-colors"><i class="fas fa-expand mr-2"></i> Projetar</button>
+                        </div>
                     </div>
                     
                     <div class="bg-slate-800/60 p-6 rounded-2xl border-2 border-slate-700/80 mb-8 flex flex-wrap gap-6 items-center justify-between shadow-lg">
@@ -217,10 +235,11 @@ export async function renderComandosDashMestreTab() {
                         </div>
                     </div>
 
-                    <div id="gm-dashboard-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 max-h-[600px] overflow-y-auto custom-scroll p-4">
+                    <div id="gm-dashboard-grid" class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-6 p-2">
                         <div class="col-span-full text-center text-slate-500 mt-16">
                             <i class="fas fa-users text-6xl mb-6 opacity-20"></i>
-                            <p class="font-cinzel text-xl uppercase tracking-widest">Aguardando Conexão Divina</p>
+                            <p class="font-cinzel text-xl uppercase tracking-widest">Selecione uma sessão acima</p>
+                            <p class="text-sm mt-2 text-slate-600">Esta aba não precisa de "Foco Divino": ela mostra todos os aventureiros da sessão.</p>
                         </div>
                     </div>
                 </div>
@@ -285,16 +304,24 @@ async function loadGMCaches() {
     };
     
     try {
-        const [it, crafted, sk, rc, cl, sb] = await Promise.all([
+        // BUG CORRIGIDO: antes carregava `rpg_itensCraftados`, que são RECEITAS (sem imagem,
+        // com `itemId` apontando para o item real) — por isso o Injetor mostrava o ícone de
+        // upload e, pior, injetaria o id de uma receita na mochila. Os itens de verdade
+        // vivem em `rpg_itensCadastrados` (equipamentos) e `rpg_itensMochila` (consumíveis,
+        // materiais, moedas) — as mesmas coleções que a aba Mochila do jogador usa.
+        const [equip, mochila, sk, rc, cl, sb] = await Promise.all([
             load('rpg_itensCadastrados'),
-            load('rpg_itensCraftados'),
+            load('rpg_itensMochila'),
             load('rpg_habilidades'),
             load('rpg_racas'),
             load('rpg_classes'),
             load('rpg_subclasses')
         ]);
         
-        gmState.caches.items = [...it, ...crafted].sort((a,b) => (a.nome||'').localeCompare(b.nome||''));
+        gmState.caches.items = [
+            ...equip.map(i => ({ ...i, _origem: 'Equipamento' })),
+            ...mochila.map(i => ({ ...i, _origem: i.tipoItem || i.categoria || 'Mochila' }))
+        ].sort((a,b) => (a.nome||'').localeCompare(b.nome||''));
         gmState.caches.skills = sk;
         gmState.caches.classes = cl;
         
@@ -343,23 +370,33 @@ function startPlayerListener() {
     });
 }
 
-function selectGMTarget(id) {
-    if(gmState.unsubscribe) gmState.unsubscribe();
-    
+/** Trava/destrava o conteúdo conforme a aba atual precisa ou não de um alvo.
+ *  O Painel da Sessão trabalha com a sessão inteira, então nunca exige alvo. */
+function atualizarTravaAlvo() {
     const wrapper = document.getElementById('gm-content-wrapper');
     const msg = document.getElementById('gm-no-target-msg');
+    const abaAtual = document.querySelector('.gm-tab-btn.active')?.dataset.tab;
+    const precisaAlvo = !ABAS_SEM_ALVO.has(abaAtual);
+    const travado = precisaAlvo && !gmState.targetId;
+    if (wrapper) {
+        wrapper.classList.toggle('opacity-50', travado);
+        wrapper.classList.toggle('pointer-events-none', travado);
+    }
+    if (msg) msg.classList.toggle('hidden', !travado);
+}
+
+function selectGMTarget(id) {
+    if(gmState.unsubscribe) gmState.unsubscribe();
 
     if(!id) { 
         gmState.targetId = null; 
-        if (wrapper) { wrapper.classList.add('opacity-50', 'pointer-events-none'); }
-        if (msg) msg.classList.remove('hidden');
+        gmState.targetData = null;
+        atualizarTravaAlvo();
         return; 
     }
     
     gmState.targetId = id;
-    
-    if (wrapper) { wrapper.classList.remove('opacity-50', 'pointer-events-none'); }
-    if (msg) msg.classList.add('hidden');
+    atualizarTravaAlvo();
 
     gmState.unsubscribe = onSnapshot(doc(db, "rpg_fichas", id), (docSnap) => {
         if(!docSnap.exists()) return;
@@ -384,11 +421,55 @@ function renderTargetData() {
     setVal('gm-subclasse', d.subclasseId || '');
     
     const m = d.mochila || {};
-    setText('disp-gold', m[COINS.GOLD] || 0);
-    setText('disp-silver', m[COINS.SILVER] || 0);
-    setText('disp-bronze', m[COINS.BRONZE] || 0);
-    setText('disp-orbs', m[COINS.ORB] || 0);
+    Object.entries(MOEDAS).forEach(([tipo, moeda]) => setText(`disp-${tipo}`, Number(m[moeda.id]) || 0));
     setVal('gm-rep-bonus', d.recursos?.reputacaoBonusGM || 0);
+
+    // Aviso de saldos fantasmas do bug antigo
+    const fantasmas = CHAVES_FANTASMAS.filter(k => k in m);
+    const aviso = document.getElementById('gm-moedas-fantasmas');
+    if (aviso) {
+        aviso.classList.toggle('hidden', fantasmas.length === 0);
+        const lista = document.getElementById('gm-moedas-fantasmas-lista');
+        if (lista) lista.textContent = fantasmas.map(k => `${k}: ${m[k]}`).join(' · ');
+    }
+}
+
+/** Calcula HP/MP máximos, nível e ATK/DEF/EVA finais (raça + classe + itens + constelação)
+ *  com a MESMA calculadora da ficha do jogador e escreve no cartão. Assíncrono: o cartão
+ *  já aparece com os valores brutos e é completado em seguida. */
+async function preencherStatusCompletos(card, char) {
+    try {
+        if (typeof window.gatherAllCharacterData !== 'function') return;
+        // gatherAllCharacterData lê do cache de login; sobrepõe com o documento ao vivo
+        const cacheAntigo = globalState.cache.all_personagens.get(char.id) || {};
+        globalState.cache.all_personagens.set(char.id, { ...cacheAntigo, ...char });
+        const full = await window.gatherAllCharacterData(char.id);
+        full.ficha = { ...full.ficha, ...char };
+        const pts = {
+            atk: Number(char.pontosDistribuidosAtk) || 0,
+            def: Number(char.pontosDistribuidosDef) || 0,
+            eva: Number(char.pontosDistribuidosEva) || 0
+        };
+        const stats = calculateMainStats(full, pts);
+        const debuff = getFomeDebuffMultiplier(full.ficha);
+        if (!card.isConnected) return;
+
+        const set = (sel, txt) => { const el = card.querySelector(sel); if (el) el.textContent = txt; };
+        set('[data-stat="nivel"]', stats.level ?? '—');
+        set('[data-stat="hpMax"]', stats.hpMax ? ` / ${stats.hpMax}` : '');
+        set('[data-stat="mpMax"]', stats.mpMax ? ` / ${stats.mpMax}` : '');
+        set('[data-stat="atk"] .gm-stat__valor', Math.floor(stats.atk * debuff));
+        set('[data-stat="def"] .gm-stat__valor', Math.floor(stats.def * debuff));
+        set('[data-stat="eva"] .gm-stat__valor', Math.floor(stats.eva * debuff));
+
+        const pct = (atual, max) => max > 0 ? Math.max(0, Math.min(100, (atual / max) * 100)) : 0;
+        const bHp = card.querySelector('[data-barra="hp"]');
+        const bMp = card.querySelector('[data-barra="mp"]');
+        if (bHp) bHp.style.width = `${pct(Number(char.hpPersonagemBase) || 0, stats.hpMax)}%`;
+        if (bMp) bMp.style.width = `${pct(Number(char.mpPersonagemBase) || 0, stats.mpMax)}%`;
+    } catch (e) {
+        console.warn('[DashMestre] não foi possível calcular status completos:', e);
+    }
 }
 
 function setupGMTabs() {
@@ -418,6 +499,7 @@ function setupGMTabs() {
             }
 
             document.getElementById(btn.dataset.tab + '-content').classList.remove('hidden');
+            atualizarTravaAlvo();
         }
     });
 }
@@ -439,7 +521,8 @@ function renderGMItems() {
 
     filtered.forEach(item => {
         const isSelected = gmState.selectedItemId === item.id;
-        const imgUrl = item.imagemUrl || "https://cslvpznnirxekalarqid.supabase.co/storage/v1/object/public/site/atualizacoes_sistema/envio.png";
+        const imgUrl = item.imagemUrl || "https://placehold.co/96x96/0f172a/475569?text=Sem+Imagem";
+        const rank = item.tierId || item.tier || item.rank || 'F';
         
         const div = document.createElement('div');
         div.className = `flex items-center gap-4 bg-slate-900 border p-2 rounded-xl cursor-pointer transition-all ${isSelected ? 'border-emerald-500 bg-slate-800 shadow-[0_0_10px_rgba(16,185,129,0.5)] scale-[1.02]' : 'border-slate-700 hover:border-emerald-400 hover:bg-slate-800'}`;
@@ -447,11 +530,11 @@ function renderGMItems() {
         
         div.innerHTML = `
             <div class="w-12 h-12 shrink-0 bg-black rounded-lg border border-slate-600 overflow-hidden relative shadow-inner">
-                <img src="${imgUrl}" class="w-full h-full object-cover opacity-90 group-hover:opacity-100">
+                <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover opacity-90 group-hover:opacity-100" onerror="this.onerror=null;this.src='https://placehold.co/96x96/0f172a/475569?text=Sem+Imagem'">
             </div>
             <div class="flex-1 min-w-0 pr-2">
                 <div class="text-sm font-bold text-white truncate drop-shadow-md">${escapeHTML(item.nome)}</div>
-                <div class="text-[10px] text-emerald-400 uppercase tracking-widest mt-0.5">Rank: ${item.tierId || 'F'}</div>
+                <div class="text-[10px] text-emerald-400 uppercase tracking-widest mt-0.5 truncate">Rank ${escapeHTML(String(rank))} <span class="text-slate-500">· ${escapeHTML(String(item._origem || ''))}</span></div>
             </div>
         `;
 
@@ -593,21 +676,52 @@ window.gmDashTools = {
         } catch(e) { alert("Falha: " + e.message); }
     },
 
-    modMoney: async (type, val) => {
+    /** Soma (sinal +1) ou subtrai (sinal -1) a quantidade digitada no campo da moeda.
+     *  Cada moeda tem seu próprio id na mochila; nunca mexe nas outras. */
+    modMoney: async (type, sinal) => {
         if(!gmState.targetId) return alert("Selecione um alvo.");
-        let id = COINS.BRONZE; 
-        if(type==='gold') id = COINS.GOLD; 
-        if(type==='silver') id = COINS.SILVER; 
-        if(type==='orbs') id = COINS.ORB;
+        const moeda = MOEDAS[type];
+        if (!moeda) return alert("Moeda desconhecida.");
 
+        const campo = document.getElementById(`gm-moeda-${type}`);
+        const qtd = Math.floor(Math.abs(Number(campo?.value)));
+        if (!Number.isFinite(qtd) || qtd < 1) return alert("Digite uma quantidade válida (número inteiro maior que zero).");
+
+        const val = qtd * (sinal < 0 ? -1 : 1);
         try {
             const ref = doc(db, "rpg_fichas", gmState.targetId);
-            const cur = gmState.targetData.mochila?.[id] || 0;
-            if(cur + val < 0 && val < 0) {
-                await updateDoc(ref, { [`mochila.${id}`]: deleteField() });
+            const cur = Number(gmState.targetData?.mochila?.[moeda.id]) || 0;
+            const novo = cur + val;
+            if (novo <= 0) {
+                if (cur === 0) return alert(`O personagem não tem ${moeda.nome} para tirar.`);
+                if (novo < 0 && !confirm(`O personagem tem só ${cur} de ${moeda.nome}. Zerar o saldo?`)) return;
+                await updateDoc(ref, { [`mochila.${moeda.id}`]: deleteField() });
             } else {
-                await updateDoc(ref, { [`mochila.${id}`]: increment(val) });
+                await updateDoc(ref, { [`mochila.${moeda.id}`]: increment(val) });
             }
+            // Reflete na hora (o realtime confirma logo depois)
+            if (gmState.targetData) {
+                gmState.targetData.mochila = { ...(gmState.targetData.mochila || {}) };
+                if (novo <= 0) delete gmState.targetData.mochila[moeda.id];
+                else gmState.targetData.mochila[moeda.id] = novo;
+                renderTargetData();
+            }
+        } catch(e) { alert(e.message); }
+    },
+
+    /** Remove da mochila as chaves `[object Object]` / `undefined` criadas pelo bug antigo. */
+    limparMoedasFantasmas: async () => {
+        if(!gmState.targetId) return alert("Selecione um alvo.");
+        const m = gmState.targetData?.mochila || {};
+        const presentes = CHAVES_FANTASMAS.filter(k => k in m);
+        if (presentes.length === 0) return;
+        if (!confirm(`Remover ${presentes.length} saldo(s) fantasma(s) da mochila de ${gmState.targetData?.nome || 'este personagem'}?`)) return;
+        try {
+            const upd = {};
+            presentes.forEach(k => { upd[`mochila.${k}`] = deleteField(); });
+            await updateDoc(doc(db, "rpg_fichas", gmState.targetId), upd);
+            presentes.forEach(k => delete gmState.targetData.mochila[k]);
+            renderTargetData();
         } catch(e) { alert(e.message); }
     },
 
@@ -701,13 +815,28 @@ window.gmDashTools = {
         const isSelected = gmState.dashboard.selectedChars.has(char.id);
         
         const card = document.createElement('div');
-        // Define o visual de cartão com estilo imperial e destaque se selecionado
-        card.className = `relative p-4 rounded-xl border-2 transition-all cursor-pointer overflow-hidden shadow-lg ${isSelected ? 'border-sky-500 bg-sky-900/20 shadow-[0_0_15px_rgba(14,165,233,0.3)]' : 'border-slate-700 bg-slate-900/50 hover:border-slate-500'}`;
+        card.className = `gm-card relative p-5 rounded-2xl border-2 transition-all cursor-pointer overflow-hidden shadow-lg ${isSelected ? 'border-sky-500 bg-sky-900/20 shadow-[0_0_15px_rgba(14,165,233,0.3)]' : 'border-slate-700 bg-slate-900/50 hover:border-slate-500'}`;
+        card.dataset.charId = char.id;
         card.onclick = (e) => {
             if(e.target.tagName !== 'INPUT') { window.gmDashTools.toggleDashboardCharSelection(char.id); }
         };
 
         const imgUrl = (char.imagemPrincipal && char.imageUrls && char.imageUrls[char.imagemPrincipal]) ? char.imageUrls[char.imagemPrincipal] : char.imagemUrl || "https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto";
+        const hp = Number(char.hpPersonagemBase) || 0;
+        const mp = Number(char.mpPersonagemBase) || 0;
+        const fome = char.fomeAtual !== undefined ? Number(char.fomeAtual) : 100;
+        const classeNome = globalState.cache.classes.get(char.classeId)?.nome || '';
+        const racaNome = globalState.cache.racas.get(char.racaId)?.nome || '';
+
+        // Caixa de valor grande (projeção). `data-stat` permite atualizar depois do cálculo.
+        const caixa = (stat, rotulo, cor, icone, valorHtml, barra = '') => `
+            <div class="gm-stat bg-slate-950 px-3 py-3 rounded-xl border border-slate-800 text-center shadow-inner relative overflow-hidden" data-stat="${stat}">
+                <div class="absolute top-0 right-0 opacity-10 text-4xl transform translate-x-1 -translate-y-1"><i class="fas ${icone}"></i></div>
+                <div class="gm-stat__rotulo text-[11px] ${cor} font-bold uppercase tracking-widest mb-1 relative z-10">${rotulo}</div>
+                <div class="gm-stat__valor font-mono font-black text-white text-3xl leading-none relative z-10">${valorHtml}</div>
+                ${barra}
+            </div>`;
+        const barra = (id, cor) => `<div class="gm-stat__barra mt-2 h-1.5 w-full bg-slate-800 rounded-full overflow-hidden relative z-10"><div data-barra="${id}" class="h-full ${cor} transition-all" style="width:0%"></div></div>`;
 
         card.innerHTML = `
             <div class="absolute top-4 right-4 z-10 pointer-events-auto">
@@ -717,50 +846,46 @@ window.gmDashTools = {
             </div>
             
             <div class="flex items-center gap-5 mb-5 border-b border-slate-700/50 pb-4">
-                <div class="relative">
-                    <img src="${imgUrl}" class="w-20 h-20 rounded-full object-cover border-4 border-slate-700 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+                <div class="relative shrink-0">
+                    <img src="${imgUrl}" class="gm-card__foto w-24 h-24 rounded-full object-cover border-4 border-slate-700 shadow-[0_0_15px_rgba(0,0,0,0.5)]">
                     ${isSelected ? '<div class="absolute inset-0 rounded-full border-4 border-sky-500 animate-pulse"></div>' : ''}
+                    <div data-stat="nivel" class="absolute -bottom-1 -right-1 min-w-[2rem] h-8 px-2 rounded-full bg-amber-500 text-slate-950 font-black text-sm flex items-center justify-center border-2 border-slate-900 shadow" title="Nível">—</div>
                 </div>
                 <div class="flex-1 min-w-0 pr-10">
-                    <h4 class="font-cinzel font-bold text-amber-400 text-xl leading-tight mb-1 truncate drop-shadow-md">${escapeHTML(char.nome)}</h4>
-                    <p class="text-[11px] text-slate-400 uppercase tracking-widest truncate"><i class="fas fa-gamepad mr-1 opacity-50"></i> ${char.jogador || '???'}</p>
+                    <h4 class="gm-card__nome font-cinzel font-bold text-amber-400 text-2xl leading-tight mb-1 truncate drop-shadow-md">${escapeHTML(char.nome || 'Sem nome')}</h4>
+                    <p class="text-xs text-slate-400 uppercase tracking-widest truncate"><i class="fas fa-gamepad mr-1 opacity-50"></i> ${escapeHTML(char.jogador || '???')}</p>
+                    <p class="text-xs text-slate-500 uppercase tracking-widest truncate mt-0.5">${escapeHTML([racaNome, classeNome].filter(Boolean).join(' · ') || '—')}</p>
                 </div>
             </div>
 
             <div class="grid grid-cols-3 gap-3">
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center shadow-inner relative overflow-hidden group hover:border-emerald-500/50 transition-colors">
-                    <div class="absolute top-0 right-0 opacity-10 text-3xl transform translate-x-1 -translate-y-1"><i class="fas fa-heart"></i></div>
-                    <div class="text-[10px] text-emerald-500 font-bold uppercase mb-1 relative z-10">HP</div>
-                    <div class="font-mono text-white text-base relative z-10">${char.hpPersonagemBase || 0}</div>
-                </div>
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center shadow-inner relative overflow-hidden group hover:border-blue-500/50 transition-colors">
-                    <div class="absolute top-0 right-0 opacity-10 text-3xl transform translate-x-1 -translate-y-1"><i class="fas fa-tint"></i></div>
-                    <div class="text-[10px] text-blue-500 font-bold uppercase mb-1 relative z-10">MP</div>
-                    <div class="font-mono text-white text-base relative z-10">${char.mpPersonagemBase || 0}</div>
-                </div>
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center shadow-inner relative overflow-hidden group hover:border-orange-500/50 transition-colors">
-                    <div class="absolute top-0 right-0 opacity-10 text-3xl transform translate-x-1 -translate-y-1"><i class="fas fa-drumstick-bite"></i></div>
-                    <div class="text-[10px] text-orange-500 font-bold uppercase mb-1 relative z-10">Fome</div>
-                    <div class="font-mono text-white text-base relative z-10">${char.fomeAtual || 100}</div>
-                </div>
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center shadow-inner relative overflow-hidden group hover:border-rose-500/50 transition-colors">
-                    <div class="absolute top-0 right-0 opacity-10 text-3xl transform translate-x-1 -translate-y-1"><i class="fas fa-khanda"></i></div>
-                    <div class="text-[10px] text-rose-500 font-bold uppercase mb-1 relative z-10">ATK</div>
-                    <div class="font-mono text-slate-300 text-base relative z-10">${char.pontosDistribuidosAtk || 0}</div>
-                </div>
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center shadow-inner relative overflow-hidden group hover:border-sky-500/50 transition-colors">
-                    <div class="absolute top-0 right-0 opacity-10 text-3xl transform translate-x-1 -translate-y-1"><i class="fas fa-shield-alt"></i></div>
-                    <div class="text-[10px] text-sky-500 font-bold uppercase mb-1 relative z-10">DEF</div>
-                    <div class="font-mono text-slate-300 text-base relative z-10">${char.pontosDistribuidosDef || 0}</div>
-                </div>
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-center shadow-inner relative overflow-hidden group hover:border-amber-500/50 transition-colors">
-                    <div class="absolute top-0 right-0 opacity-10 text-3xl transform translate-x-1 -translate-y-1"><i class="fas fa-wind"></i></div>
-                    <div class="text-[10px] text-amber-500 font-bold uppercase mb-1 relative z-10">EVA</div>
-                    <div class="font-mono text-slate-300 text-base relative z-10">${char.pontosDistribuidosEva || 0}</div>
-                </div>
+                ${caixa('hp', 'HP', 'text-emerald-500', 'fa-heart', `${hp}<span data-stat="hpMax" class="text-slate-500 text-base font-bold"></span>`, barra('hp', 'bg-emerald-500'))}
+                ${caixa('mp', 'MP', 'text-blue-500', 'fa-tint', `${mp}<span data-stat="mpMax" class="text-slate-500 text-base font-bold"></span>`, barra('mp', 'bg-blue-500'))}
+                ${caixa('fome', 'Fome', 'text-orange-500', 'fa-drumstick-bite', `${fome}`, barra('fome', 'bg-orange-500'))}
+                ${caixa('atk', 'ATK', 'text-rose-500', 'fa-khanda', `${Number(char.pontosDistribuidosAtk) || 0}`)}
+                ${caixa('def', 'DEF', 'text-sky-500', 'fa-shield-alt', `${Number(char.pontosDistribuidosDef) || 0}`)}
+                ${caixa('eva', 'EVA', 'text-amber-500', 'fa-wind', `${Number(char.pontosDistribuidosEva) || 0}`)}
             </div>
         `;
         grid.appendChild(card);
+
+        // Barra de fome é sempre sobre 100 (+ extras raros); o resto vem do cálculo completo
+        const bf = card.querySelector('[data-barra="fome"]');
+        if (bf) bf.style.width = `${Math.max(0, Math.min(100, fome))}%`;
+        preencherStatusCompletos(card, char);
+    },
+
+    /** Tela cheia do Painel da Sessão para projetar na sala. */
+    toggleProjecao: async () => {
+        const alvo = document.getElementById('gm-dashboard-content');
+        if (!alvo) return;
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await alvo.requestFullscreen();
+        } catch (e) {
+            console.warn('[DashMestre] tela cheia indisponível:', e);
+            alert('Seu navegador não permitiu a tela cheia. Use F11 como alternativa.');
+        }
     },
 
     toggleDashboardCharSelection: (charId) => {
@@ -769,10 +894,26 @@ window.gmDashTools = {
         } else {
             gmState.dashboard.selectedChars.add(charId);
         }
-        // Força re-renderização suave da grid recriando-a a partir dos dados em cache
-        const grid = document.getElementById('gm-dashboard-grid');
-        grid.innerHTML = '';
-        gmState.dashboard.characters.forEach(char => window.gmDashTools.renderDashboardCard(char));
+        // Atualiza só o cartão clicado (re-renderizar tudo recalculava status de todos)
+        const card = document.querySelector(`#gm-dashboard-grid .gm-card[data-char-id="${CSS.escape(charId)}"]`);
+        if (!card) return;
+        const sel = gmState.dashboard.selectedChars.has(charId);
+        card.classList.toggle('border-sky-500', sel);
+        card.classList.toggle('bg-sky-900/20', sel);
+        card.classList.toggle('shadow-[0_0_15px_rgba(14,165,233,0.3)]', sel);
+        card.classList.toggle('border-slate-700', !sel);
+        card.classList.toggle('bg-slate-900/50', !sel);
+        const cb = card.querySelector('input[type="checkbox"]');
+        if (cb) cb.checked = sel;
+        const foto = card.querySelector('.gm-card__foto')?.parentElement;
+        if (foto) {
+            foto.querySelector('.animate-pulse')?.remove();
+            if (sel) {
+                const anel = document.createElement('div');
+                anel.className = 'absolute inset-0 rounded-full border-4 border-sky-500 animate-pulse';
+                foto.insertBefore(anel, foto.children[1] || null);
+            }
+        }
     },
 
     applyMassAttribute: async () => {
