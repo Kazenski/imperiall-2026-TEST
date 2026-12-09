@@ -2,6 +2,26 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.10.0] — 2026-12-09
+### Escopo
+**Fase D (parte 1) — vitrines padronizadas com URL por item.** Deuses, NPCs Importantes, Bestiário, Raças, Classes e Subclasses deixam de usar seletor: carregam a **lista completa** numa grade de cartões iguais, com busca e chips de grupo; clicar abre o detalhe no lugar e a URL passa a apontar para o item (`/mundo/deuses/<id>`, `/manual/racas/<id>`…), com "Copiar link" e anterior/próximo. A busca Ctrl+K passa a encontrar NPCs, criaturas, deuses, raças, classes e subclasses. Sem mudança no banco. **MINOR**.
+
+### Adicionado
+- `js/core/vitrine.js`: componente `renderVitrine(container, cfg)` — cabeçalho, busca (nome + campo `busca` extra, ex.: itens dropados), chips de grupo (derivados ou explícitos), grade `auto-fill` com cartão padrão (imagem 3:4 ou 1:1 em `object-fit: cover` com foco no topo, selo, nome, até 3 atributos), detalhe padronizado (← Voltar, Copiar link, anterior/próximo, imagem ampliável, selos, atributos em `kz-stat`) e helpers para as seções específicas: `secaoTexto` (Ler mais), `caixaDestaque` (tons amber/red/sky/emerald/purple), `etiquetas`, `statHtml`. Sincroniza a URL via `window.definirParametroDaRota`.
+- Rotas com **parâmetro**: `rotas.js` ganha `param: 'id'`, `resolverPath()` e `pathDaRota()`; `navegar()` aceita `{ params }`, repassa ao `render(mod, target, params)` e o `popstate`/rota inicial resolvem `/…/<id>`. `window.definirParametroDaRota`, `window.linkDaRotaAtual`, `window.copiarLinkDaRota`.
+- Busca Ctrl+K: fontes para NPCs e criaturas (cache), deuses (carregados na 1ª busca), raças, classes e subclasses (caches do login) — cada resultado abre a vitrine já no item.
+- Dash Mestre → Ensinar Habilidades: filtro já vem na classe do alvo (ajuste pedido na rodada anterior, publicado aqui).
+
+### Alterado
+- `osDeuses.js`, `npcsGeral.js`, `bestiario.js`, `racas.js`, `classes.js`, `subclasses.js` reescritos sobre a vitrine (−60% de HTML duplicado; sem `window.*Compendio`). Subclasses agora lista **todas**, agrupadas pela classe-mãe. Bestiário: chips por faixa de nível e busca por item dropado no mesmo campo. Cada módulo guarda o cache da leitura durante a sessão.
+- `style.css`: componentes `kz-vitrine*`, `kz-cartao*`, `kz-detalhe*`, `kz-stat`, `kz-secao`, `kz-destaque-caixa`, `kz-etiqueta`, `kz-drop` (tokens do tema); neutralização do estilo genérico de `.tab-content h2/h3` dentro da vitrine.
+
+### Arquivos tocados
+- js/core/vitrine.js (novo), js/core/rotas.js, js/main.js, js/oMundo/osDeuses.js, js/oMundo/npcsGeral.js, js/oMundo/bestiario.js, js/manualRegras/racas.js, js/manualRegras/classes.js, js/manualRegras/subclasses.js, js/aoMestre/comandosDashMestre.js, style.css, AGENTS.md, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local com 10 raças fictícias: grade com selos/atributos e chips Todos/Feérico/Fera/Humanoide/Infernal, contador "10 de 10"; clicar abre o detalhe (2/10, Copiar link, setas), caixa de destaque e seções com "Ler mais"; OK nos temas claro e escuro.
+
 ## [v2.9.0] — 2026-12-09
 ### Escopo
 **Fase C da reestruturação — tema novo + modo claro/escuro.** Paleta "grimório" (60% carvão `#141210` · 30% madeira `#26211D` · 10% ouro `#D4AF37` · texto pergaminho `#EAE0D5`) no escuro e "pergaminho" (`#F3EADA` / `#FFFBF3` / ouro escuro `#8A6D1D` / texto `#2A2218`) no claro, aplicadas ao site inteiro **sem reescrever os 78 módulos**. Botão de tema no topo e na tela de login; preferência salva. Sem mudança no banco. **MINOR**.

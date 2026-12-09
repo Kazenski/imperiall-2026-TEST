@@ -56,7 +56,8 @@ style.css                  estilos globais, variáveis :root, animações
 js/main.js                 cérebro: auth, caches, ROTEADOR (navegar/showTab, popstate, import() dinâmico), menus derivados de rotas.js, relógio do mundo, chat
 js/core/rotas.js           tabela de rotas: id, URL (/mundo/deuses, /ficha/mochila, /mestre/dash…), grupo de menu, papel exigido, módulo e render. Tela nova = uma linha aqui
 js/core/navegacao.js       casca desktop: sidebar única em sanfona (recolhível), gaveta do personagem à direita, breadcrumb — derivada de rotas.js
-js/core/paleta.js          busca Ctrl+K (telas; aceita fontes extras via registrarFonte)
+js/core/paleta.js          busca Ctrl+K (telas + NPCs, criaturas, deuses, raças, classes, subclasses via registrarFonte)
+js/core/vitrine.js         padrão das páginas de listagem (grade de cartões + detalhe com URL /…/<id>); use em qualquer compêndio novo em vez de HTML próprio
 js/core/                   firebase.js (fachada), supabase.js, *-compat.js, state.js, utils.js, calculos.js
 js/tabs/                   abas da ficha (painelFichas, mochila, habilidades, arena, mapa, comercio…)
 js/aoMestre/               cadastros do Mestre (itens, NPCs, monstros, sets, comandos); criarHistorias.js = Grimório

@@ -24,17 +24,18 @@ export const ROTAS = [
 
     // ---- O Mundo ----
     r('conheca-mundo', '/mundo', 'O Mundo', 'Conheça o mundo', 'fa-globe', 'oMundo/conhecaMundo', m => m.renderConhecaMundoTab()),
-    r('os-deuses', '/mundo/deuses', 'O Mundo', 'Os Deuses', 'fa-bolt', 'oMundo/osDeuses', m => m.renderOsDeusesTab()),
+    // `param: 'id'` = a rota aceita /caminho/<id> (ex.: /mundo/deuses/abc) e repassa em params.id
+    r('os-deuses', '/mundo/deuses', 'O Mundo', 'Os Deuses', 'fa-bolt', 'oMundo/osDeuses', (m, _alvo, p) => m.renderOsDeusesTab(p?.id), { param: 'id' }),
     r('lendas-mundo', '/mundo/lendas', 'O Mundo', 'Lendas do Mundo', 'fa-book-dead', 'oMundo/lendasMundo', m => m.renderLendasMundoTab()),
-    r('npcs-geral', '/mundo/npcs', 'O Mundo', 'NPCs Importantes', 'fa-users', 'oMundo/npcsGeral', m => m.renderNpcsGeralTab()),
+    r('npcs-geral', '/mundo/npcs', 'O Mundo', 'NPCs Importantes', 'fa-users', 'oMundo/npcsGeral', (m, _alvo, p) => m.renderNpcsGeralTab(p?.id), { param: 'id' }),
     r('teia-conexoes', '/mundo/teia', 'O Mundo', 'Teia de Conexões', 'fa-network-wired', 'tabs/teiaConexoes', (m, alvo) => m.renderTeiaConexoesTab(alvo)),
-    r('bestiario', '/mundo/bestiario', 'O Mundo', 'Bestiário', 'fa-dragon', 'oMundo/bestiario', m => m.renderBestiarioTab()),
+    r('bestiario', '/mundo/bestiario', 'O Mundo', 'Bestiário', 'fa-dragon', 'oMundo/bestiario', (m, _alvo, p) => m.renderBestiarioTab(p?.id), { param: 'id' }),
 
     // ---- Manual e Regras ----
     r('manual-geral', '/manual', 'Manual e Regras', 'Bases e Manual', 'fa-book-open', 'manualRegras/manualGeral', m => m.renderManualGeralTab()),
-    r('racas', '/manual/racas', 'Manual e Regras', 'Raças', 'fa-dna', 'manualRegras/racas', m => m.renderRacasTab()),
-    r('classes', '/manual/classes', 'Manual e Regras', 'Classes', 'fa-khanda', 'manualRegras/classes', m => m.renderClassesTab()),
-    r('subclasses', '/manual/subclasses', 'Manual e Regras', 'Subclasses', 'fa-project-diagram', 'manualRegras/subclasses', m => m.renderSubclassesTab()),
+    r('racas', '/manual/racas', 'Manual e Regras', 'Raças', 'fa-dna', 'manualRegras/racas', (m, _a, p) => m.renderRacasTab(p?.id), { param: 'id' }),
+    r('classes', '/manual/classes', 'Manual e Regras', 'Classes', 'fa-khanda', 'manualRegras/classes', (m, _a, p) => m.renderClassesTab(p?.id), { param: 'id' }),
+    r('subclasses', '/manual/subclasses', 'Manual e Regras', 'Subclasses', 'fa-project-diagram', 'manualRegras/subclasses', (m, _a, p) => m.renderSubclassesTab(p?.id), { param: 'id' }),
     r('habilidades-regras', '/manual/habilidades', 'Manual e Regras', 'Habilidades', 'fa-book-open', 'manualRegras/habilidades', m => m.renderHabilidadesTab()),
     r('profissoes-regras', '/manual/profissoes', 'Manual e Regras', 'Profissões', 'fa-hammer', 'manualRegras/profissoes', m => m.renderProfissoesTab()),
 
@@ -127,7 +128,34 @@ export function normalizarPath(path) {
 }
 
 export function rotaPorPath(path) {
-    return POR_PATH.get(normalizarPath(path)) || null;
+    return resolverPath(path).rota;
+}
+
+/** Resolve um caminho em { rota, params }. Aceita o caminho exato ou, para rotas com
+ *  `param`, o caminho + "/<valor>" (ex.: /mundo/npcs/abc → { rota npcs-geral, { id: 'abc' } }). */
+export function resolverPath(path) {
+    const p = normalizarPath(path);
+    const exata = POR_PATH.get(p);
+    if (exata) return { rota: exata, params: {} };
+    const barra = p.lastIndexOf('/');
+    if (barra > 0) {
+        const base = p.slice(0, barra);
+        const valor = p.slice(barra + 1);
+        const rota = POR_PATH.get(base);
+        if (rota?.param && valor) {
+            let decodificado = valor;
+            try { decodificado = decodeURIComponent(valor); } catch { /* mantém cru */ }
+            return { rota, params: { [rota.param]: decodificado } };
+        }
+    }
+    return { rota: null, params: {} };
+}
+
+/** Caminho completo de uma rota com (ou sem) o valor do parâmetro. */
+export function pathDaRota(rota, params = {}) {
+    if (!rota) return '/';
+    const valor = rota.param ? params?.[rota.param] : null;
+    return valor ? `${rota.path}/${encodeURIComponent(String(valor))}` : rota.path;
 }
 
 /** Decide se o papel atual pode abrir a rota. */

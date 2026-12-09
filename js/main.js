@@ -4,9 +4,9 @@ import { auth, db, storage, supabase, signInWithGoogle, signOut, onAuthStateChan
 import { globalState, ADMIN_EMAIL, PLACEHOLDER_IMAGE_URL, COINS } from './core/state.js';
 import { createBonusObject, calculateMainStats, getFomeDebuffMultiplier } from './core/calculos.js';
 import { iniciarModoJogador, restaurarModoJogador } from './mobile/modoJogador.js';
-import { ROTAS, MENUS, rotaPorId, rotaPorPath, normalizarPath, podeAcessar, grupoDoTopo } from './core/rotas.js';
+import { ROTAS, MENUS, rotaPorId, rotaPorPath, resolverPath, pathDaRota, normalizarPath, podeAcessar, grupoDoTopo } from './core/rotas.js';
 import { montarNavegacao, marcarRotaAtiva, atualizarNavegacao, atualizarBotaoPersonagem, ligarBotoesDeTema } from './core/navegacao.js';
-import { montarPaleta } from './core/paleta.js';
+import { montarPaleta, registrarFonte } from './core/paleta.js';
 
 // As telas NÃO são mais importadas aqui: js/core/rotas.js descreve cada uma e o
 // roteador abaixo faz import() dinâmico na primeira visita (site mais leve no boot).
@@ -63,6 +63,7 @@ window.renderBlankPage = function (title) {
 // ============================================================================
 const modulosCarregados = new Map(); // 'tabs/mochila' -> módulo
 let rotaAtual = null;
+let rotaAtualParams = {};
 let grupoMenuAtual = null;
 let geracaoNavegacao = 0;
 window.rotaAtualId = () => rotaAtual?.id || null;
@@ -106,8 +107,15 @@ function mensagemNoContainer(target, html) {
     if (target) target.innerHTML = html;
 }
 
-async function navegar(idOuPath, { replace = false, semHistorico = false } = {}) {
-    const rota = rotaPorId(idOuPath) || rotaPorPath(idOuPath);
+async function navegar(idOuPath, { replace = false, semHistorico = false, params = null } = {}) {
+    // Aceita id ('npcs-geral'), id antigo ('npcs-geral-content') ou caminho ('/mundo/npcs/abc')
+    let rota = rotaPorId(idOuPath);
+    let parametros = params || {};
+    if (!rota) {
+        const res = resolverPath(idOuPath);
+        rota = res.rota;
+        if (!params) parametros = res.params;
+    }
     if (!rota) {
         console.warn('[rotas] rota desconhecida:', idOuPath);
         if (!rotaAtual) return navegar('inicio', { replace: true });
@@ -120,18 +128,20 @@ async function navegar(idOuPath, { replace = false, semHistorico = false } = {})
         alert(acesso.motivo);
         if (!rotaAtual) return navegar('inicio', { replace: true });
         // Volta a URL para a rota que já estava aberta
-        history.replaceState({ rota: rotaAtual.id }, '', rotaAtual.path);
+        history.replaceState({ rota: rotaAtual.id }, '', pathDaRota(rotaAtual, rotaAtualParams));
         return;
     }
 
+    const caminho = pathDaRota(rota, parametros);
     if (!semHistorico) {
         const atual = normalizarPath(location.pathname);
-        if (atual !== rota.path) history[replace ? 'replaceState' : 'pushState']({ rota: rota.id }, '', rota.path);
-        else if (!history.state?.rota) history.replaceState({ rota: rota.id }, '', rota.path);
+        if (atual !== caminho) history[replace ? 'replaceState' : 'pushState']({ rota: rota.id, params: parametros }, '', caminho);
+        else if (!history.state?.rota) history.replaceState({ rota: rota.id, params: parametros }, '', caminho);
     }
 
     localStorage.setItem('ultimaAbaAcessada', rota.id);
     rotaAtual = rota;
+    rotaAtualParams = parametros;
     document.title = `${rota.titulo || rota.label} · Imperiall World`;
 
     sincronizarMenu(rota);
@@ -160,7 +170,7 @@ async function navegar(idOuPath, { replace = false, semHistorico = false } = {})
         if (primeiraVez && rota.aoCarregar) { try { rota.aoCarregar(mod); } catch (e) { console.warn('[rotas] aoCarregar', rota.id, e); } }
         if (minhaGeracao !== geracaoNavegacao) return; // o usuário já foi para outra tela
         if (rota.limpar && target) target.innerHTML = '';
-        await rota.render(mod, target);
+        await rota.render(mod, target, parametros);
     } catch (e) {
         console.error('[rotas] falha ao abrir', rota.id, e);
         mensagemNoContainer(target, `<div class="flex h-full items-center justify-center text-red-400 italic p-6 text-center border border-red-900/50 bg-red-900/10 rounded-xl m-6">Não foi possível abrir esta tela.<br><br><span class="text-xs font-mono">${escapeHTMLSeguro(e?.message || e)}</span></div>`);
@@ -175,16 +185,41 @@ function escapeHTMLSeguro(s) {
 window.showTab = function (tabId, opcoes) { return navegar(tabId, opcoes); };
 window.navegarPara = (idOuPath, opcoes) => navegar(idOuPath, opcoes);
 
+/** Módulos com detalhe (NPC, deus, monstro…) chamam isto ao selecionar um item: a URL
+ *  passa a apontar para ele (/mundo/npcs/<id>) sem re-renderizar. `null` limpa. */
+window.definirParametroDaRota = function (valor) {
+    if (!rotaAtual?.param) return;
+    rotaAtualParams = valor ? { [rotaAtual.param]: String(valor) } : {};
+    const caminho = pathDaRota(rotaAtual, rotaAtualParams);
+    if (normalizarPath(location.pathname) !== caminho) history.replaceState({ rota: rotaAtual.id, params: rotaAtualParams }, '', caminho);
+};
+
+/** URL completa da tela atual (com o item selecionado), para compartilhar. */
+window.linkDaRotaAtual = function () {
+    return location.origin + pathDaRota(rotaAtual, rotaAtualParams);
+};
+
+/** Copia o link da tela/item atual e avisa no botão. */
+window.copiarLinkDaRota = async function (btn) {
+    const url = window.linkDaRotaAtual();
+    try {
+        await navigator.clipboard.writeText(url);
+        if (btn) { const antes = btn.innerHTML; btn.innerHTML = '<i class="fas fa-check"></i> Link copiado'; setTimeout(() => { btn.innerHTML = antes; }, 1600); }
+    } catch {
+        prompt('Copie o link:', url);
+    }
+};
+
 /** Reabre a rota atual (ex.: trocou de personagem). */
 function rerenderizarRotaAtual() {
-    if (rotaAtual) return navegar(rotaAtual.id, { semHistorico: true });
+    if (rotaAtual) return navegar(rotaAtual.id, { semHistorico: true, params: rotaAtualParams });
 }
 
 // Voltar/avançar do navegador
 window.addEventListener('popstate', () => {
     if (!globalState.currentUser) return;
-    const rota = rotaPorPath(location.pathname);
-    if (rota) navegar(rota.id, { semHistorico: true });
+    const { rota, params } = resolverPath(location.pathname);
+    if (rota) navegar(rota.id, { semHistorico: true, params });
 });
 
 // --- AUTENTICAÇÃO E LOGIN (Google via Supabase) ---
@@ -273,23 +308,72 @@ window.setMasterContext = function (menuName, autoClick = true) {
     }
 };
 
+/** Fontes de dados da busca Ctrl+K além das telas: NPCs, criaturas e deuses (cada
+ *  resultado abre a vitrine com URL própria, ex.: /mundo/npcs/<id>). */
+let fontesRegistradas = false;
+let deusesParaBusca = null; // carregado na 1ª busca
+function registrarFontesDeBusca() {
+    if (fontesRegistradas) return;
+    fontesRegistradas = true;
+    const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const bate = (termo, ...campos) => campos.some(c => norm(c).includes(termo));
+
+    registrarFonte((termo) => {
+        if (!termo || termo.length < 2) return [];
+        return [...globalState.cache.npcs.values()]
+            .filter(n => bate(termo, n.nome, n.titulo, n.ocupacao, n.raca))
+            .slice(0, 6)
+            .map(n => ({ titulo: n.nome, subtitulo: `NPC${n.ocupacao ? ' · ' + n.ocupacao : ''} · /mundo/npcs`, icone: 'fa-user', acao: () => navegar('npcs-geral', { params: { id: n.id } }) }));
+    });
+    registrarFonte((termo) => {
+        if (!termo || termo.length < 2) return [];
+        return [...globalState.cache.mobs.values()]
+            .filter(m => bate(termo, m.nome, m.tipo, m.categoria))
+            .slice(0, 6)
+            .map(m => ({ titulo: m.nome, subtitulo: `Criatura${m.nivel ? ' · nível ' + m.nivel : ''} · /mundo/bestiario`, icone: 'fa-dragon', acao: () => navegar('bestiario', { params: { id: m.id } }) }));
+    });
+    // Raças, classes e subclasses (caches estáticos do login)
+    const fonteCache = (mapa, rotaId, icone, rotulo) => (termo) => {
+        if (!termo || termo.length < 2) return [];
+        return [...(mapa?.values() || [])]
+            .filter(x => bate(termo, x.nome))
+            .slice(0, 5)
+            .map(x => ({ titulo: x.nome, subtitulo: `${rotulo} · ${rotaPorId(rotaId)?.path || ''}`, icone, acao: () => navegar(rotaId, { params: { id: x.id } }) }));
+    };
+    registrarFonte(fonteCache(globalState.cache.racas, 'racas', 'fa-dna', 'Raça'));
+    registrarFonte(fonteCache(globalState.cache.classes, 'classes', 'fa-khanda', 'Classe'));
+    registrarFonte(fonteCache(globalState.cache.subclasses, 'subclasses', 'fa-project-diagram', 'Subclasse'));
+    registrarFonte((termo) => {
+        if (!termo || termo.length < 2) return [];
+        if (deusesParaBusca === null) {
+            deusesParaBusca = [];
+            getDocs(collection(db, 'rpg_entidadesPoderosas')).then(snap => { deusesParaBusca = snap.docs.map(d => ({ id: d.id, ...d.data() })); }).catch(() => { });
+            return [];
+        }
+        return deusesParaBusca
+            .filter(e => bate(termo, e.nome, e.tipoDeSer))
+            .slice(0, 6)
+            .map(e => ({ titulo: e.nome, subtitulo: `${e.tipoDeSer || 'Entidade'} · /mundo/deuses`, icone: 'fa-bolt', acao: () => navegar('os-deuses', { params: { id: e.id } }) }));
+    });
+}
+
 /** Rota inicial após o login: destino guardado antes do login Google → atalho ?grimorio →
  *  URL atual → última tela visitada → Início. */
 function rotaInicial() {
     const posLogin = sessionStorage.getItem('kz-rota-pos-login');
     if (posLogin) {
         sessionStorage.removeItem('kz-rota-pos-login');
-        const r = rotaPorPath(posLogin);
-        if (r) return r.id;
+        const r = resolverPath(posLogin);
+        if (r.rota) return { id: r.rota.id, params: r.params };
     }
 
-    if (new URLSearchParams(window.location.search).get('grimorio') || sessionStorage.getItem('kz-grimorio')) return 'criar-historias';
+    if (new URLSearchParams(window.location.search).get('grimorio') || sessionStorage.getItem('kz-grimorio')) return { id: 'criar-historias', params: {} };
 
-    const daUrl = rotaPorPath(location.pathname);
-    if (daUrl) return daUrl.id;
+    const daUrl = resolverPath(location.pathname);
+    if (daUrl.rota) return { id: daUrl.rota.id, params: daUrl.params };
 
     const ultima = rotaPorId(localStorage.getItem('ultimaAbaAcessada'));
-    return ultima ? ultima.id : 'inicio';
+    return { id: ultima ? ultima.id : 'inicio', params: {} };
 }
 
 // Inicialização Principal
@@ -341,7 +425,9 @@ onAuthStateChanged(auth, async (user) => {
 
         // Abre a tela pedida pela URL (ou a última visitada); o menu lateral acompanha a rota.
         // `replace` para não duplicar a entrada no histórico.
-        await navegar(rotaInicial(), { replace: true });
+        const inicial = rotaInicial();
+        registrarFontesDeBusca();
+        await navegar(inicial.id, { replace: true, params: inicial.params });
 
         // Celular / preferência salva: entra no modo jogador (shell só com a ficha)
         setTimeout(() => restaurarModoJogador(), 60);
