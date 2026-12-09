@@ -149,7 +149,7 @@ function renderList() {
             <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 max-h-[600px] overflow-y-auto custom-scroll p-2">
                 ${filtered.map(i => `
                     <div class="aspect-square bg-slate-900 ${tab === 'habilidades' ? 'rounded-full' : 'rounded-xl'} border border-slate-700 relative overflow-hidden group cursor-pointer hover:border-amber-500 transition-colors" onclick="window.boTools.editItem('${i.id}')">
-                        <img src="${i.imagemUrl || 'https://placehold.co/150x150/1e293b/a1a1aa?text=X'}" class="w-full h-full object-cover opacity-70 group-hover:opacity-100">
+                        <img src="${i.imagemUrl || 'https://placehold.co/150x150/26211d/a1a1aa?text=X'}" class="w-full h-full object-cover opacity-70 group-hover:opacity-100">
                         <div class="absolute bottom-0 w-full bg-black/80 text-white text-[9px] text-center p-1 truncate font-bold">${escapeHTML(i.nome)}</div>
                         <button onclick="event.stopPropagation(); window.boTools.deleteItem('${tab}', '${i.id}', '${escapeHTML(i.nome)}')"" class="absolute top-1 right-1 w-6 h-6 bg-red-600 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity z-10"><i class="fas fa-trash"></i></button>
                     </div>
@@ -357,7 +357,7 @@ function renderForm() {
 
                 ${hasImage ? `
                     <div class="flex items-center gap-6 p-4 bg-slate-900/50 rounded-xl border border-slate-700">
-                        <img id="bo-img-preview" src="${item.imagemUrl || 'https://placehold.co/150x150/1e293b/a1a1aa?text=Img'}" class="w-20 h-20 rounded-lg object-cover border border-slate-600">
+                        <img id="bo-img-preview" src="${item.imagemUrl || 'https://placehold.co/150x150/26211d/a1a1aa?text=Img'}" class="w-20 h-20 rounded-lg object-cover border border-slate-600">
                         <div class="flex-grow">
                             <label class="text-xs text-slate-400 block mb-2">Ícone da Entidade</label>
                             <input type="file" id="f-img" accept="image/*" onchange="window.boTools.previewImage(this)" class="text-sm text-slate-400 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-amber-600 file:text-white hover:file:bg-amber-700">

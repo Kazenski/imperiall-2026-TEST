@@ -96,7 +96,7 @@ function renderNpcCard(npcId) {
     const npc = allNpcs.find(n => n.id === npcId);
     if (!npc) return;
 
-    const imgUrl = (npc.imageUrls && npc.imageUrls.imagem1) ? npc.imageUrls.imagem1 : 'https://placehold.co/400x400/1e293b/a1a1aa?text=Sem+Retrato';
+    const imgUrl = (npc.imageUrls && npc.imageUrls.imagem1) ? npc.imageUrls.imagem1 : 'https://placehold.co/400x400/26211d/a1a1aa?text=Sem+Retrato';
     const supremacia = npc.supremacia || {};
 
     const renderStat = (iconClass, colorClass, label, value) => `

@@ -218,7 +218,7 @@ function renderEntityGrid() {
     }
 
     grid.innerHTML = entityList.map(ent => {
-        const img = ent.imageUrls?.imagem1 || 'https://placehold.co/150x150/1e293b/a1a1aa?text=MONSTRO';
+        const img = ent.imageUrls?.imagem1 || 'https://placehold.co/150x150/26211d/a1a1aa?text=MONSTRO';
         const racaNome = allRaces.find(r => r.id === ent.racaId)?.nome || 'Raça Oculta';
         
         return `

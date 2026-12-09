@@ -93,7 +93,7 @@ function renderSmallCards() {
     container.innerHTML = '';
     
     slides.forEach((slide, index) => {
-        const imgUrl = slide.imagemURL || 'https://placehold.co/600x400/1e293b/a1a1aa?text=Imperiall';
+        const imgUrl = slide.imagemURL || 'https://placehold.co/600x400/26211d/a1a1aa?text=Imperiall';
         
         const cardHTML = `
             <div class="shrink-0 snap-start cursor-pointer group w-64 md:w-[22rem] h-36 md:h-44 relative rounded-xl overflow-hidden shadow-[0_5px_15px_rgba(0,0,0,0.8)] border-2 border-slate-700 hover:border-amber-500 transition-all duration-300 transform hover:-translate-y-2 hover:shadow-[0_10px_30px_rgba(245,158,11,0.4)]"

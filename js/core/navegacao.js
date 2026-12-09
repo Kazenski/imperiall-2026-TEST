@@ -35,6 +35,32 @@ function lerJSON(chave, padrao) {
     try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; }
 }
 
+// ---- Tema claro / escuro ------------------------------------------------------
+// O atributo html[data-tema] já é aplicado no <head> (index.html) antes da pintura;
+// aqui só alternamos e sincronizamos os botões (login e topo).
+export function temaAtual() { return document.documentElement.getAttribute('data-tema') === 'claro' ? 'claro' : 'escuro'; }
+
+export function definirTema(tema) {
+    const t = tema === 'claro' ? 'claro' : 'escuro';
+    document.documentElement.setAttribute('data-tema', t);
+    try { localStorage.setItem('kz-tema', t); } catch { /* sem storage */ }
+    document.querySelectorAll('[data-kz-tema-toggle]').forEach(btn => {
+        const i = btn.querySelector('i');
+        if (i) i.className = t === 'claro' ? 'fas fa-moon' : 'fas fa-sun';
+        btn.title = t === 'claro' ? 'Mudar para o tema escuro' : 'Mudar para o tema claro';
+    });
+    document.dispatchEvent(new CustomEvent('kz:tema', { detail: { tema: t } }));
+}
+
+export function ligarBotoesDeTema() {
+    document.querySelectorAll('#kz-btn-tema, #kz-btn-tema-login').forEach(btn => {
+        if (btn.dataset.kzTemaToggle) return;
+        btn.dataset.kzTemaToggle = '1';
+        btn.addEventListener('click', () => definirTema(temaAtual() === 'claro' ? 'escuro' : 'claro'));
+    });
+    definirTema(temaAtual());
+}
+
 /** Monta (ou remonta — ex.: após o papel do usuário ser conhecido) a sidebar inteira. */
 export function montarNavegacao({ navegar }) {
     navegarFn = navegar;
@@ -237,6 +263,6 @@ export function atualizarBotaoPersonagem() {
     if (nome) nome.textContent = ficha?.nome || 'Personagem';
     if (img) {
         const key = ficha?.imagemPrincipal;
-        img.src = (key && ficha?.imageUrls?.[key]) ? ficha.imageUrls[key] : 'https://placehold.co/80x80/0f172a/d4af37?text=%20';
+        img.src = (key && ficha?.imageUrls?.[key]) ? ficha.imageUrls[key] : 'https://placehold.co/80x80/1c1916/d4af37?text=%20';
     }
 }

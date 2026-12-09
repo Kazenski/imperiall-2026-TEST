@@ -169,7 +169,7 @@ function renderPetList() {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             ${list.map(p => `
                 <div class="bg-slate-900 border border-slate-700 rounded-xl overflow-hidden cursor-pointer transition-transform hover:scale-105 hover:border-emerald-500 shadow-xl group relative flex flex-col aspect-[1/1.2]" onclick="window.petTools.editPet('${p.id}')">
-                    <img src="${p.imagemUrl || 'https://placehold.co/200x300/1e293b/a1a1aa?text=?'}" class="w-full h-3/4 object-cover opacity-80 group-hover:opacity-100 transition-opacity bg-black">
+                    <img src="${p.imagemUrl || 'https://placehold.co/200x300/26211d/a1a1aa?text=?'}" class="w-full h-3/4 object-cover opacity-80 group-hover:opacity-100 transition-opacity bg-black">
                     <div class="h-1/4 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 w-full flex flex-col justify-end p-2 text-center pb-3">
                         <h4 class="text-emerald-400 font-bold text-sm leading-tight group-hover:text-white transition-colors truncate">${escapeHTML(p.nome)}</h4>
                         <span class="text-[9px] text-slate-400 uppercase tracking-widest truncate">Lv. ${p.level || 1}</span>
@@ -189,7 +189,7 @@ function renderPetForm() {
     
     // Avatar Mob (Se estiver editando, busca o Mob que cedeu a foto/status)
     const currentMob = petState.cache.mobs.find(m => m.id === (data.mobBaseId || petState.formMobId));
-    const imgPet = currentMob?.imageUrls?.imagem1 || data?.imagemUrl || 'https://placehold.co/200x200/1e293b/a1a1aa?text=?';
+    const imgPet = currentMob?.imageUrls?.imagem1 || data?.imagemUrl || 'https://placehold.co/200x200/26211d/a1a1aa?text=?';
 
     // Dieta HTML
     const term = petState.dietFilter.toLowerCase();

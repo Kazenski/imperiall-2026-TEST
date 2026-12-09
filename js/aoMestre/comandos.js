@@ -470,7 +470,7 @@ function renderGMSkills() {
 
     filtered.forEach(skill => {
         const isSelected = gmState.selectedSkillId === skill.id;
-        const imgUrl = skill.imagemUrl || "https://placehold.co/400x400/1e293b/a1a1aa?text=Skill";
+        const imgUrl = skill.imagemUrl || "https://placehold.co/400x400/26211d/a1a1aa?text=Skill";
         
         const div = document.createElement('div');
         div.className = `flex items-center gap-4 bg-slate-900 border p-2 rounded-xl cursor-pointer transition-all ${isSelected ? 'border-purple-500 bg-slate-800 shadow-[0_0_10px_rgba(168,85,247,0.5)] scale-[1.02]' : 'border-slate-700 hover:border-purple-400 hover:bg-slate-800'}`;
@@ -676,7 +676,7 @@ window.gmTools = {
             if(e.target.tagName !== 'INPUT') { window.gmTools.toggleDashboardCharSelection(char.id); }
         };
 
-        const imgUrl = (char.imagemPrincipal && char.imageUrls && char.imageUrls[char.imagemPrincipal]) ? char.imageUrls[char.imagemPrincipal] : char.imagemUrl || "https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto";
+        const imgUrl = (char.imagemPrincipal && char.imageUrls && char.imageUrls[char.imagemPrincipal]) ? char.imageUrls[char.imagemPrincipal] : char.imagemUrl || "https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto";
 
         card.innerHTML = `
             <div class="absolute top-3 right-3 z-10 pointer-events-auto">

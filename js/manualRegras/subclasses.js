@@ -166,7 +166,7 @@ function renderSubclassesCards(subclasses) {
 }
 
 function generateSubclassCard(subclassData) {
-    const imgUrl = subclassData.imagemUrl || 'https://placehold.co/400x400/1e293b/a1a1aa?text=Sem+Retrato';
+    const imgUrl = subclassData.imagemUrl || 'https://placehold.co/400x400/26211d/a1a1aa?text=Sem+Retrato';
     const specialAbility = subclassData.habilidadeEspecialSubclasse || "Nenhuma habilidade especial informada.";
 
     // Filtrar habilidades específicas DESTA subclasse

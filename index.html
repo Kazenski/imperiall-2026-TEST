@@ -40,7 +40,34 @@
         });
     </script>
 
+    <!-- Tema: aplica a preferência antes de pintar (evita piscar). 'escuro' é o padrão. -->
+    <script>
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('kz-tema'); } catch (e) { }
+            if (t !== 'claro' && t !== 'escuro') t = 'escuro';
+            document.documentElement.setAttribute('data-tema', t);
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Paleta do Tailwind apontando para os tokens do tema (style.css, --c-*). Com isso
+         bg-slate-900/50, text-amber-400 etc., em TODOS os módulos, seguem o tema claro/escuro
+         sem reescrever cada tela. -->
+    <script>
+        (function () {
+            var v = function (n) { return 'rgb(var(--c-' + n + ') / <alpha-value>)'; };
+            var escala = function (nome, tons) { var o = {}; tons.forEach(function (t) { o[t] = v(nome + '-' + t); }); return o; };
+            var cores = {
+                slate: escala('slate', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
+                amber: escala('amber', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
+                white: v('white')
+            };
+            ['emerald', 'green', 'teal', 'sky', 'blue', 'cyan', 'indigo', 'purple', 'violet', 'pink', 'rose', 'red', 'orange', 'yellow']
+                .forEach(function (n) { cores[n] = escala(n, [300, 400, 500]); });
+            window.tailwind = window.tailwind || {};
+            tailwind.config = { theme: { extend: { colors: cores } } };
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -56,9 +83,10 @@
 
 <!-- <body class="bg-[#020617] text-slate-200 font-sans h-screen w-screen flex flex-col overflow-hidden"> -->
 
-<body class="bg-[#020617] text-slate-200 font-sans h-[100dvh] w-screen flex flex-col overflow-hidden">
+<body class="bg-slate-950 text-slate-200 font-sans h-[100dvh] w-screen flex flex-col overflow-hidden">
 
-    <div id="auth-view" class="fixed inset-0 z-[9999] bg-[#020617] flex items-center justify-center">
+    <div id="auth-view" class="fixed inset-0 z-[9999] bg-slate-950 flex items-center justify-center">
+        <button type="button" id="kz-btn-tema-login" class="kz-iconbtn absolute top-4 right-4" title="Alternar tema claro / escuro" aria-label="Alternar tema"><i class="fas fa-sun"></i></button>
         <div class="max-w-md w-full bg-slate-900 p-8 rounded-xl border border-amber-500/30 shadow-2xl text-center">
             <h2 class="text-3xl font-bold text-amber-400 mb-2 font-cinzel">Imperiall World</h2>
             <p class="text-xs text-slate-400 uppercase tracking-widest font-bold mb-8">Acesso ao Sistema</p>
@@ -86,10 +114,11 @@
             </button>
             <div id="header-world-widget" class="hidden kz-topbar__mundo"></div>
             <button type="button" id="kz-btn-personagem" class="kz-persona" title="Painel do personagem (HP, MP, chat, dados)" aria-expanded="false" aria-controls="main-sidebar">
-                <img id="kz-persona-img" src="https://placehold.co/80x80/0f172a/d4af37?text=%20" alt="" class="kz-persona__img">
+                <img id="kz-persona-img" src="https://placehold.co/80x80/1c1916/d4af37?text=%20" alt="" class="kz-persona__img">
                 <span id="kz-persona-nome" class="kz-persona__nome">Personagem</span>
                 <i class="fas fa-chevron-left kz-persona__seta"></i>
             </button>
+            <button type="button" id="kz-btn-tema" class="kz-iconbtn" title="Alternar tema claro / escuro" aria-label="Alternar tema"><i class="fas fa-sun"></i></button>
             <button type="button" id="btn-modo-jogador" class="kz-iconbtn" title="Modo jogador: versão para jogar pelo celular, só a sua ficha" aria-label="Modo jogador"><i class="fas fa-mobile-screen-button"></i></button>
             <button type="button" id="btn-logout" class="kz-iconbtn kz-iconbtn--sair" title="Sair" aria-label="Sair"><i class="fas fa-right-from-bracket"></i></button>
         </nav>
@@ -242,7 +271,7 @@
                     </div>
 
                     <div class="w-full bg-black relative border-b border-slate-800 shrink-0">
-                        <img id="sidebar-char-img" src="https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto"
+                        <img id="sidebar-char-img" src="https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto"
                             class="w-full h-full object-cover opacity-90 object-top">
                         <div
                             class="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-[#0a0f18] to-transparent">
@@ -451,14 +480,14 @@
                     const imgKey = charData.ficha.imagemPrincipal;
                     const imgUrl = (imgKey && charData.ficha.imageUrls && charData.ficha.imageUrls[imgKey])
                         ? charData.ficha.imageUrls[imgKey]
-                        : (charData.ficha.imagemUrl || 'https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto');
+                        : (charData.ficha.imagemUrl || 'https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto');
                     document.getElementById('sidebar-char-img').src = imgUrl;
                 } else {
                     document.getElementById('sidebar-char-name').textContent = '---';
                     document.getElementById('sidebar-player-name').textContent = '---';
                     document.getElementById('sidebar-char-class').textContent = '---';
                     document.getElementById('sidebar-char-subclass').textContent = '---';
-                    document.getElementById('sidebar-char-img').src = 'https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto';
+                    document.getElementById('sidebar-char-img').src = 'https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto';
                 }
 
                 const w = window.globalState.world?.data || {};

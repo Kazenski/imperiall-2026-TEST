@@ -163,7 +163,7 @@ function renderLoreList() {
 }
 
 function generateLoreCard(char) {
-    const imgUrl = char.imageUrls?.imagem1 || 'https://placehold.co/400x400/1e293b/a1a1aa?text=Desconhecido';
+    const imgUrl = char.imageUrls?.imagem1 || 'https://placehold.co/400x400/26211d/a1a1aa?text=Desconhecido';
     
     const rawHistory = char.historia || 'As brumas do tempo escondem o passado deste aventureiro...';
     const formattedHistory = escapeHTML(rawHistory).replace(/\n/g, '<br>');

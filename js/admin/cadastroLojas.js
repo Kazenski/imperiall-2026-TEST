@@ -469,7 +469,7 @@ function renderItemsClass() {
                         ${filtered.map(item => {
                             const isSel = shopState.selectedItems.has(`${item._source}|${item.id}`);
                             const tier = shopState.cache.itemTiers.find(t => t.id === item.tierId);
-                            const img = item.imagemUrl || 'https://placehold.co/100x100/1e293b/a1a1aa?text=?';
+                            const img = item.imagemUrl || 'https://placehold.co/100x100/26211d/a1a1aa?text=?';
                             return `
                                 <div onclick="window.shopTools.toggleItemSel('${item._source}', '${item.id}')" class="aspect-[1/1.2] bg-slate-900 rounded-lg border flex flex-col relative overflow-hidden cursor-pointer group transition-all ${isSel ? 'border-amber-500 scale-105 shadow-[0_0_10px_rgba(245,158,11,0.5)] z-10' : 'border-slate-700 hover:border-blue-500'}">
                                     <div class="h-[70%] w-full bg-black relative">
@@ -566,7 +566,7 @@ function renderShopTypesTags() {
                         ${filtered.map(item => {
                             const isSel = shopState.shopTypeSelectedItems.has(`${item._source}|${item.id}`);
                             const types = item.shopTypes || [];
-                            const img = item.imagemUrl || 'https://placehold.co/100x100/1e293b/a1a1aa?text=?';
+                            const img = item.imagemUrl || 'https://placehold.co/100x100/26211d/a1a1aa?text=?';
                             return `
                                 <div onclick="window.shopTools.toggleTagSel('${item._source}', '${item.id}')" data-key="${item._source}|${item.id}" class="tag-card aspect-[1/1.3] bg-slate-900 rounded-lg border flex flex-col relative overflow-hidden cursor-pointer group transition-all ${isSel ? 'border-orange-500 scale-105 shadow-[0_0_10px_rgba(249,115,22,0.5)] z-10' : 'border-slate-700 hover:border-blue-500'}">
                                     <div class="h-[60%] w-full bg-black relative">

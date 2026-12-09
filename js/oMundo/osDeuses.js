@@ -100,7 +100,7 @@ function renderFilteredEntities() {
 }
 
 function generateEntityCard(entity, index) {
-    const imgUrl = (entity.imageUrls && entity.imageUrls.imagem1) ? entity.imageUrls.imagem1 : 'https://placehold.co/400x400/1e293b/a1a1aa?text=Sem+Face';
+    const imgUrl = (entity.imageUrls && entity.imageUrls.imagem1) ? entity.imageUrls.imagem1 : 'https://placehold.co/400x400/26211d/a1a1aa?text=Sem+Face';
     const supremacia = entity.supremacia || {};
 
     const renderStat = (iconClass, colorClass, label, value) => `

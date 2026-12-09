@@ -80,7 +80,7 @@ function renderRacesList() {
 }
 
 function generateRaceCard(race, index) {
-    const imgUrl = race.imagemUrl || 'https://placehold.co/400x400/1e293b/a1a1aa?text=Sem+Retrato';
+    const imgUrl = race.imagemUrl || 'https://placehold.co/400x400/26211d/a1a1aa?text=Sem+Retrato';
     const specialAbility = race.habilidadeRacial || "Nenhuma habilidade racial documentada.";
 
     // Renderizador de Tags para "Tipos" (Ex: Humanoide, Fera, etc)

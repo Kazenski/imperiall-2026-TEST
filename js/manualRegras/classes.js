@@ -87,7 +87,7 @@ function renderClassesList() {
 }
 
 function generateClassCard(classData, index) {
-    const imgUrl = classData.imagemUrl || 'https://placehold.co/400x400/1e293b/a1a1aa?text=Sem+Retrato';
+    const imgUrl = classData.imagemUrl || 'https://placehold.co/400x400/26211d/a1a1aa?text=Sem+Retrato';
     const specialAbility = classData.habilidadeEspecialClasse || "Nenhuma habilidade especial documentada.";
 
     // Lógica de Habilidades (Classes e Subclasses)

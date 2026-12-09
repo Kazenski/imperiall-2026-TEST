@@ -126,7 +126,7 @@ function renderGrid() {
     }
 
     grid.innerHTML = npcList.map(npc => {
-        const img = npc.imageUrls?.imagem1 || 'https://placehold.co/150x150/1e293b/a1a1aa?text=NPC';
+        const img = npc.imageUrls?.imagem1 || 'https://placehold.co/150x150/26211d/a1a1aa?text=NPC';
         return `
             <div class="bg-slate-800 border border-slate-700 p-4 rounded-xl shadow-lg flex items-center gap-4 hover:border-amber-500 transition-colors group">
                 <img src="${img}" class="w-16 h-16 rounded-full object-cover border-2 border-slate-600 group-hover:border-amber-400">

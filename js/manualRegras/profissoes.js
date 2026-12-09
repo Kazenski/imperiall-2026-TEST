@@ -72,7 +72,7 @@ function renderProfessionsList() {
 }
 
 function generateProfessionCard(prof, index) {
-    const imgUrl = prof.imagemUrl || 'https://placehold.co/400x400/1e293b/a1a1aa?text=Sem+Retrato';
+    const imgUrl = prof.imagemUrl || 'https://placehold.co/400x400/26211d/a1a1aa?text=Sem+Retrato';
     
     // Renderiza Missões (Acordeões)
     let missoesHTML = '';

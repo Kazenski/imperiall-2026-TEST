@@ -325,7 +325,7 @@ function configurarGrafoEFormularios() {
             const npc = {
                 id: docSnap.id,
                 nome: data.nome || data.name,
-                imagem: data.imagemUrl || data.imageUrls?.imagem1 || 'https://placehold.co/100x100/0f172a/d4af37?text=NPC',
+                imagem: data.imagemUrl || data.imageUrls?.imagem1 || 'https://placehold.co/100x100/1c1916/d4af37?text=NPC',
                 isConceito: data.isConceito === true,
                 tipoNode: data.tipoNode || '',
                 description: data.description || ''

@@ -166,7 +166,7 @@ function renderEspiritoList() {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             ${list.map(e => `
                 <div class="bg-slate-900 border border-slate-700 rounded-xl overflow-hidden cursor-pointer transition-transform hover:scale-105 hover:border-amber-500 shadow-xl group relative flex flex-col aspect-[1/1.3]" onclick="window.egoTools.editEspirito('${e.id}')">
-                    <img src="${e.imagemUrl || 'https://placehold.co/200x300/1e293b/a1a1aa?text=?'}" class="w-full h-3/4 object-cover">
+                    <img src="${e.imagemUrl || 'https://placehold.co/200x300/26211d/a1a1aa?text=?'}" class="w-full h-3/4 object-cover">
                     <div class="h-1/4 bg-gradient-to-t from-black via-black/80 to-transparent absolute bottom-0 w-full flex flex-col justify-end p-2 text-center pb-3">
                         <h4 class="text-amber-400 font-bold text-sm leading-tight group-hover:text-white transition-colors truncate">${escapeHTML(e.nome)}</h4>
                         <span class="text-[9px] text-slate-400 uppercase tracking-widest truncate">${escapeHTML(e.classe || 'Arma')}</span>
@@ -228,7 +228,7 @@ function renderEspiritoForm() {
                         <div class="flex-shrink-0 mx-auto md:mx-0 w-48">
                             <label class="text-xs text-slate-400 block mb-2 font-bold uppercase tracking-widest text-center">Retrato EGO</label>
                             <div class="aspect-[1/1.3] bg-black rounded-xl border-2 border-slate-600 relative overflow-hidden mb-3">
-                                <img id="ego-img-preview" src="${data.imagemUrl || 'https://placehold.co/300x400/1e293b/a1a1aa?text=?'}" class="w-full h-full object-cover opacity-80">
+                                <img id="ego-img-preview" src="${data.imagemUrl || 'https://placehold.co/300x400/26211d/a1a1aa?text=?'}" class="w-full h-full object-cover opacity-80">
                             </div>
                             <input type="file" id="f-img" accept="image/*" onchange="window.egoTools.previewImage(this)" class="w-full text-xs text-slate-400 file:mr-2 file:py-1 file:px-3 file:rounded file:border-0 file:bg-amber-600 file:text-white cursor-pointer">
                         </div>

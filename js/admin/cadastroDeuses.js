@@ -148,7 +148,7 @@ function renderGrid() {
     }
 
     grid.innerHTML = filtered.map(ent => {
-        const img = ent.imageUrls?.imagem1 || 'https://placehold.co/150x150/1e293b/a1a1aa?text=DEUS';
+        const img = ent.imageUrls?.imagem1 || 'https://placehold.co/150x150/26211d/a1a1aa?text=DEUS';
         return `
             <div class="bg-slate-800 border border-slate-700 p-4 rounded-xl shadow-lg flex items-center gap-4 hover:border-sky-500 transition-colors group">
                 <img src="${img}" class="w-16 h-16 rounded-full object-cover border-2 border-slate-600 group-hover:border-sky-400">

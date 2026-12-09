@@ -131,7 +131,7 @@ function renderList() {
     listEl.innerHTML = newsState.list.map(n => {
         const statusClass = n.ativa ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.6)]' : 'bg-red-500';
         const statusText = n.ativa ? 'Online' : 'Oculta';
-        const img = n.imagemURL || 'https://placehold.co/150x100/1e293b/a1a1aa?text=Sem+Foto';
+        const img = n.imagemURL || 'https://placehold.co/150x100/26211d/a1a1aa?text=Sem+Foto';
 
         return `
             <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 flex flex-col sm:flex-row gap-4 items-center sm:items-start group hover:border-sky-500 transition-colors shadow-md">

@@ -180,7 +180,7 @@ function renderList() {
     } else {
         filtered.forEach(recipe => {
             const itemData = craftState.cache.items.find(i => i.id === recipe.itemId);
-            const img = itemData?.imagemUrl || 'https://placehold.co/150x150/1e293b/a1a1aa?text=X';
+            const img = itemData?.imagemUrl || 'https://placehold.co/150x150/26211d/a1a1aa?text=X';
             
             html += `
                 <div class="aspect-square bg-slate-900 rounded-xl border border-slate-700 relative overflow-hidden group cursor-pointer hover:border-amber-500 transition-colors" onclick="window.craftTools.editRecipe('${recipe.id}')">
@@ -204,7 +204,7 @@ function renderForm() {
     const isEdit = craftState.activeTab === 'listagem' && craftState.selectedRecipeId !== null;
     const title = isEdit ? `Editando Receita` : 'Forjar Nova Receita';
     const itemFinalData = craftState.cache.items.find(i => i.id === f.itemId);
-    const imgFinal = itemFinalData?.imagemUrl || 'https://placehold.co/150x150/1e293b/a1a1aa?text=?';
+    const imgFinal = itemFinalData?.imagemUrl || 'https://placehold.co/150x150/26211d/a1a1aa?text=?';
     
     // MATERIAIS DISPONÍVEIS
     const termMat = craftState.filterMat.toLowerCase();

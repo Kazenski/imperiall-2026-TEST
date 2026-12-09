@@ -166,7 +166,7 @@ function renderList() {
             html += `
                 <div class="bg-[#1c1917] border-2 border-[#475569] rounded-xl overflow-hidden cursor-pointer transition-transform hover:scale-105 hover:border-amber-500 hover:shadow-[0_0_15px_rgba(245,158,11,0.3)] group flex flex-col aspect-[1/1.3] relative" onclick="window.repTools.editItem('${item.id}')">
                     <div class="relative h-[80%] overflow-hidden bg-black">
-                        <img src="${item.imagemUrl || 'https://placehold.co/400x300/1e293b/a1a1aa?text=Img'}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+                        <img src="${item.imagemUrl || 'https://placehold.co/400x300/26211d/a1a1aa?text=Img'}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
                         <div class="absolute inset-0 bg-gradient-to-t from-[#1c1917] via-transparent to-transparent"></div>
                     </div>
                     <div class="flex-grow p-2 text-center flex flex-col items-center justify-center bg-gradient-to-t from-[#292524] to-[#1c1917]">
@@ -194,7 +194,7 @@ function renderResourcePicker(label, listKey) {
     let itemsHtml = list.length === 0 ? '<p class="text-sm text-slate-500 text-center italic py-4">Nenhum item configurado.</p>' : list.map((res, idx) => `
         <div class="flex items-center justify-between bg-slate-900 p-2 rounded-lg border border-slate-700 group hover:border-amber-500 transition-colors mb-2">
             <div class="flex items-center gap-3">
-                <img src="${res.imagemUrl || 'https://placehold.co/32x32/1e293b/white?text=?'}" class="w-8 h-8 rounded bg-black object-cover border border-slate-600">
+                <img src="${res.imagemUrl || 'https://placehold.co/32x32/26211d/white?text=?'}" class="w-8 h-8 rounded bg-black object-cover border border-slate-600">
                 <span class="text-sm text-slate-200 font-bold">${escapeHTML(res.nome)}</span>
             </div>
             <div class="flex items-center gap-3">
@@ -234,7 +234,7 @@ function renderBuildingSelector() {
         return `
             <div onclick="window.repTools.toggleBuilding('${b.id}')" class="relative border-2 rounded-xl cursor-pointer overflow-hidden transition-all group aspect-square flex flex-col ${isSelected ? 'border-amber-500 scale-[1.02] shadow-[0_0_15px_rgba(245,158,11,0.4)]' : 'border-slate-700 opacity-60 hover:opacity-100 hover:border-slate-500'}">
                 <div class="flex-grow w-full bg-black relative">
-                    <img src="${b.imagemUrl || 'https://placehold.co/100x100/1e293b/white?text=?'}" class="w-full h-full object-cover">
+                    <img src="${b.imagemUrl || 'https://placehold.co/100x100/26211d/white?text=?'}" class="w-full h-full object-cover">
                     ${isSelected ? '<div class="absolute inset-0 bg-amber-500/20"></div>' : ''}
                 </div>
                 <div class="h-10 flex items-center justify-center p-1 text-center transition-colors ${isSelected ? 'bg-amber-900/90' : 'bg-black/90'}">

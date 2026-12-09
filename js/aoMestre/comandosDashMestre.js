@@ -534,7 +534,7 @@ function renderGMItems() {
 
     filtered.forEach(item => {
         const isSelected = gmState.selectedItemId === item.id;
-        const imgUrl = item.imagemUrl || "https://placehold.co/96x96/0f172a/475569?text=Sem+Imagem";
+        const imgUrl = item.imagemUrl || "https://placehold.co/96x96/1c1916/475569?text=Sem+Imagem";
         const rank = item.tierId || item.tier || item.rank || 'F';
         
         const div = document.createElement('div');
@@ -543,7 +543,7 @@ function renderGMItems() {
         
         div.innerHTML = `
             <div class="w-12 h-12 shrink-0 bg-black rounded-lg border border-slate-600 overflow-hidden relative shadow-inner">
-                <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover opacity-90 group-hover:opacity-100" onerror="this.onerror=null;this.src='https://placehold.co/96x96/0f172a/475569?text=Sem+Imagem'">
+                <img src="${imgUrl}" loading="lazy" class="w-full h-full object-cover opacity-90 group-hover:opacity-100" onerror="this.onerror=null;this.src='https://placehold.co/96x96/1c1916/475569?text=Sem+Imagem'">
             </div>
             <div class="flex-1 min-w-0 pr-2">
                 <div class="text-sm font-bold text-white truncate drop-shadow-md">${escapeHTML(item.nome)}</div>
@@ -597,7 +597,7 @@ function renderGMSkills() {
 
     filtered.forEach(skill => {
         const isSelected = gmState.selectedSkillId === skill.id;
-        const imgUrl = skill.imagemUrl || "https://placehold.co/400x400/1e293b/a1a1aa?text=Skill";
+        const imgUrl = skill.imagemUrl || "https://placehold.co/400x400/26211d/a1a1aa?text=Skill";
         
         const div = document.createElement('div');
         div.className = `flex items-center gap-4 bg-slate-900 border p-2 rounded-xl cursor-pointer transition-all ${isSelected ? 'border-purple-500 bg-slate-800 shadow-[0_0_10px_rgba(168,85,247,0.5)] scale-[1.02]' : 'border-slate-700 hover:border-purple-400 hover:bg-slate-800'}`;
@@ -834,7 +834,7 @@ window.gmDashTools = {
             if(e.target.tagName !== 'INPUT') { window.gmDashTools.toggleDashboardCharSelection(char.id); }
         };
 
-        const imgUrl = (char.imagemPrincipal && char.imageUrls && char.imageUrls[char.imagemPrincipal]) ? char.imageUrls[char.imagemPrincipal] : char.imagemUrl || "https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto";
+        const imgUrl = (char.imagemPrincipal && char.imageUrls && char.imageUrls[char.imagemPrincipal]) ? char.imageUrls[char.imagemPrincipal] : char.imagemUrl || "https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto";
         const hp = Number(char.hpPersonagemBase) || 0;
         const mp = Number(char.mpPersonagemBase) || 0;
         const fome = char.fomeAtual !== undefined ? Number(char.fomeAtual) : 100;

@@ -17,7 +17,7 @@ Painel Admin (backoffice, balanceamento, backups, usuários).
 | Camada | Tecnologia | Observação |
 |---|---|---|
 | Front | HTML + CSS + **JS ES Modules sem bundler** | `index.html` (SPA com **rotas reais** via History API; telas em `js/core/rotas.js`, carregadas sob demanda por `window.showTab`), `style.css`, `js/**` |
-| Estilo | Tailwind via CDN + classes próprias em `style.css` | Fontes `Cinzel` (títulos) e `Inter` (texto); Font Awesome; Lucide; Leaflet |
+| Estilo | Tailwind via CDN + classes próprias em `style.css` | **Tema claro/escuro por tokens**: `html[data-tema]` define `--c-slate-*`, `--c-amber-*`, `--c-white` e tons 300–500 das cores de estado (`style.css` topo); o `tailwind.config` inline do `index.html` aponta a paleta para esses tokens — por isso `bg-slate-900`, `text-amber-400`… seguem o tema em todos os módulos. Não use hex fixo nem `bg-[#…]`: use as classes slate/amber. Fontes `Cinzel` (títulos) e `Inter` (texto); Font Awesome; Lucide; Leaflet |
 | Backend | **Supabase** (Postgres + RLS + Auth Google + Storage + Realtime) | Projeto `imperiall-2027` (`cslvpznnirxekalarqid`, sa-east-1) |
 | Compat | `js/core/*-compat.js` emulam a API do Firebase sobre o Supabase | Ver §4 — ponto mais sensível do código |
 | Deploy | **Vercel** ligado ao GitHub `Kazenski/imperiall-2026-TEST` | `dev` → staging, `main` → produção (§7) |

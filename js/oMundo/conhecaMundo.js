@@ -65,7 +65,7 @@ export function renderConhecaMundoTab() {
     if (mapasDoMundo.length > 0) {
         mapasHTML = mapasDoMundo.map((url) => `
             <div class="relative group cursor-pointer overflow-hidden rounded-xl border-2 border-slate-700 hover:border-amber-500 shadow-lg aspect-video transition-all duration-300" onclick="window.conhecaMundo.openMapa('${url}')">
-                <img src="${url}" onerror="this.src='https://placehold.co/800x450/1e293b/a1a1aa?text=Mapa+Não+Encontrado'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
+                <img src="${url}" onerror="this.src='https://placehold.co/800x450/26211d/a1a1aa?text=Mapa+Não+Encontrado'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
                 <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <i class="fas fa-search-plus text-amber-500 text-4xl drop-shadow-md"></i>
                 </div>

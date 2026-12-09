@@ -5,7 +5,7 @@ import { globalState, ADMIN_EMAIL, PLACEHOLDER_IMAGE_URL, COINS } from './core/s
 import { createBonusObject, calculateMainStats, getFomeDebuffMultiplier } from './core/calculos.js';
 import { iniciarModoJogador, restaurarModoJogador } from './mobile/modoJogador.js';
 import { ROTAS, MENUS, rotaPorId, rotaPorPath, normalizarPath, podeAcessar, grupoDoTopo } from './core/rotas.js';
-import { montarNavegacao, marcarRotaAtiva, atualizarNavegacao, atualizarBotaoPersonagem } from './core/navegacao.js';
+import { montarNavegacao, marcarRotaAtiva, atualizarNavegacao, atualizarBotaoPersonagem, ligarBotoesDeTema } from './core/navegacao.js';
 import { montarPaleta } from './core/paleta.js';
 
 // As telas NÃO são mais importadas aqui: js/core/rotas.js descreve cada uma e o
@@ -14,6 +14,9 @@ import { rtdb, rtdbRef, push, set, onValue, off, rtdbQuery, limitToLast, rtdbSer
 
 const dom = {};
 document.querySelectorAll('[id]').forEach(el => dom[el.id.replace(/-/g, '_')] = el);
+
+// Tema claro/escuro: botões do login e do topo (o atributo já foi aplicado no <head>)
+ligarBotoesDeTema();
 
 // ?grimorio=importar sobrevive ao redirect do login Google (a URL volta sem query).
 {
@@ -692,7 +695,7 @@ window.updateGlobalBars = function () {
         document.getElementById('sidebar-char-name').textContent = 'Selecione um Aventureiro';
         document.getElementById('sidebar-char-class').textContent = '---';
         document.getElementById('sidebar-char-subclass').textContent = '---';
-        document.getElementById('sidebar-char-img').src = 'https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto';
+        document.getElementById('sidebar-char-img').src = 'https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto';
         document.getElementById('sidebar-char-atk').textContent = '0';
         document.getElementById('sidebar-char-def').textContent = '0';
         document.getElementById('sidebar-char-eva').textContent = '0';
@@ -704,7 +707,7 @@ window.updateGlobalBars = function () {
 
     // Atualiza Foto, Nome, Classe e Subclasse
     const imgKey = ficha.imagemPrincipal;
-    const imgUrl = (imgKey && ficha.imageUrls && ficha.imageUrls[imgKey]) ? ficha.imageUrls[imgKey] : 'https://placehold.co/400x400/0f172a/d4af37?text=Sem+Foto';
+    const imgUrl = (imgKey && ficha.imageUrls && ficha.imageUrls[imgKey]) ? ficha.imageUrls[imgKey] : 'https://placehold.co/400x400/1c1916/d4af37?text=Sem+Foto';
     document.getElementById('sidebar-char-img').src = imgUrl;
 
     document.getElementById('sidebar-char-name').textContent = ficha.nome || 'Sem Nome';

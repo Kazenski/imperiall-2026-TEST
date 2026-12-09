@@ -141,7 +141,7 @@ function renderMonsterCard(mob, displayContainer) {
             const itemCache = globalState.cache.itens.get(itemId);
             // Ignoramos qtyMax aqui se quiser, ou mostramos para lore. Vou manter para saberem o limite.
             const qtyMax = drops[itemId];
-            const imgUrl = itemCache?.imagemUrl || 'https://placehold.co/100x100/1e293b/d4af37?text=Sem+Foto';
+            const imgUrl = itemCache?.imagemUrl || 'https://placehold.co/100x100/26211d/d4af37?text=Sem+Foto';
             const itemName = itemCache?.nome || 'Item Desconhecido';
 
             dropsHtml += `
@@ -152,7 +152,7 @@ function renderMonsterCard(mob, displayContainer) {
         dropsHtml += `</div>`;
     }
 
-    const fotoUrl = (mob.imageUrls && mob.imageUrls.imagem1) ? mob.imageUrls.imagem1 : 'https://placehold.co/600x600/1e293b/d4af37?text=Monstro';
+    const fotoUrl = (mob.imageUrls && mob.imageUrls.imagem1) ? mob.imageUrls.imagem1 : 'https://placehold.co/600x600/26211d/d4af37?text=Monstro';
 
     displayContainer.innerHTML = `
         <div class="w-full bg-slate-800/40 border border-slate-700 rounded-[2rem] p-6 md:p-10 shadow-2xl flex flex-col gap-8 animate-fade-in">

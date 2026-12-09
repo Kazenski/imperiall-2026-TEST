@@ -2,6 +2,27 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.9.0] — 2026-12-09
+### Escopo
+**Fase C da reestruturação — tema novo + modo claro/escuro.** Paleta "grimório" (60% carvão `#141210` · 30% madeira `#26211D` · 10% ouro `#D4AF37` · texto pergaminho `#EAE0D5`) no escuro e "pergaminho" (`#F3EADA` / `#FFFBF3` / ouro escuro `#8A6D1D` / texto `#2A2218`) no claro, aplicadas ao site inteiro **sem reescrever os 78 módulos**. Botão de tema no topo e na tela de login; preferência salva. Sem mudança no banco. **MINOR**.
+
+### Adicionado
+- **Tokens de tema** no topo do `style.css`: `html[data-tema="escuro"|"claro"]` definem `--c-slate-50…950`, `--c-amber-50…950`, `--c-white`, `--c-on-accent` e os tons 300/400/500 de 14 cores de estado (emerald, sky, red, purple…) em formato `R G B`. No claro a escala slate é invertida (950 = fundo claro, 200 = texto escuro) e as cores de estado são escurecidas para contraste.
+- `index.html`: `tailwind.config` inline aponta `slate`, `amber`, `white` e as cores de estado para `rgb(var(--c-…) / <alpha-value>)` — assim `bg-slate-900/50`, `text-amber-400`, `border-slate-700`… em qualquer módulo seguem o tema, inclusive com opacidade. Script no `<head>` aplica `data-tema` antes da pintura (sem piscar).
+- Botão **tema** (`#kz-btn-tema` no topo, `#kz-btn-tema-login` no login) — `definirTema()`/`temaAtual()` em `navegacao.js`, evento `kz:tema`, chave `kz-tema`.
+- Regras de apoio ao claro: `text-white` sobre fundos saturados (botões) continua branco; `.text-black` vira `--c-on-accent`; fundos arbitrários `bg-[#020617]`, `bg-[#0a0f18]`, `from-[#0a0f18]` mapeados aos tokens.
+
+### Alterado
+- `style.css`: 540 ocorrências de hex/rgba da paleta antiga (`#0f172a`, `#1e293b`, `#334155`, `#f59e0b`, `rgba(15,23,42,…)`…) substituídas por `rgb(var(--c-…))` / `rgb(var(--c-…) / a)`. Variáveis legadas (`--fundo`, `--destaque-principal`…) e `--kz-*` agora derivam dos tokens.
+- Placeholders `placehold.co` (27 arquivos) com as cores da nova paleta.
+- `body`/`#auth-view` usam `bg-slate-950` em vez de `bg-[#020617]`.
+
+### Arquivos tocados
+- style.css, index.html, js/core/navegacao.js, js/main.js, 25 módulos em js/** (só placeholders), AGENTS.md, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local: login e Dash Mestre no escuro com carvão/ouro; alternar para claro → Compêndio de Entidades e Economia & Rep. legíveis (pergaminho, ouro escuro, Mestre em vermelho), botão do tema troca sol/lua; console sem erros.
+
 ## [v2.8.0] — 2026-12-09
 ### Escopo
 **Fase B da reestruturação — navegação nova.** Sai o trio "nav superior com 7 botões + coluna do personagem (256 px) + sub-menu (192 px)". Entra uma **sidebar única** com seções em sanfona (Início, O Mundo, Manual e Regras, Minha Ficha, Ao Jogador, Ao Mestre, Painel Admin, Novidades), recolhível para um trilho de ícones; o painel do personagem (foto, HP/MP, Hub/chat, dados, sessão) vira uma **gaveta à direita** (aberta por padrão nas telas da ficha, recolhida nas demais); **busca Ctrl+K** para ir a qualquer tela; **breadcrumb** no topo. Dash Mestre: Ensinar Habilidades já filtra pela classe do alvo. Sem mudança no banco. **MINOR**.
