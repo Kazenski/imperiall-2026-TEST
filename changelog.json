@@ -1,8 +1,66 @@
 {
-  "geradoEm": "2026-12-09T15:01:33+00:00",
-  "versaoAtual": "2.11.0",
-  "totalEntradas": 17,
+  "geradoEm": "2026-12-09T15:08:29+00:00",
+  "versaoAtual": "2.11.1",
+  "totalEntradas": 18,
   "entradas": [
+    {
+      "versao": "2.11.1",
+      "data": "2026-12-09",
+      "autor": "",
+      "escopo": "Modo jogador: Início voltava em branco (painel fora da tela) e Mapa Mundi sem névoa de guerra. **PATCH**.",
+      "arquivos": [
+        "style.css, js/mobile/modoJogador.js, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Corrigido",
+          "chave": "corrigido",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Início do modo jogador em branco**: desde a fase B o `#main-sidebar` é a gaveta à direita (`width:0`; em < 1280 px `position:fixed` + `translateX(100%)`). A regra do modo jogador só forçava `display:flex; width:100%`, então o Início existia mas fora da tela. Agora `position:static; transform:none` com `!important`; ao ativar, limpa `kz-gaveta-aberta`/menu móvel/fundo escurecido; botão de recolher gaveta escondido."
+                ],
+                [
+                  "li",
+                  "**Névoa de guerra ausente no celular**: a névoa é desenhada num `<canvas>` do Leaflet (`preferCanvas`) e a regra `#content-container canvas { max-width:100%; height:auto }` o deformava. Imagens e canvas dentro de `.leaflet-container` ficam fora dessa regra."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Harness local: ativar modo jogador → painel em tela cheia (`position:static`, `transform:none`, 1000×570); canvas Leaflet simulado mantém 1200×800 e canvas comum continua limitado à largura."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Modo jogador: Início voltava em branco (painel fora da tela) e Mapa Mundi sem névoa de guerra"
+    },
     {
       "versao": "2.11.0",
       "data": "2026-12-09",

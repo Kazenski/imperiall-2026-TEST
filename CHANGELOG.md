@@ -2,6 +2,20 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.11.1] — 2026-12-09
+### Escopo
+Modo jogador: Início voltava em branco (painel fora da tela) e Mapa Mundi sem névoa de guerra. **PATCH**.
+
+### Corrigido
+- **Início do modo jogador em branco**: desde a fase B o `#main-sidebar` é a gaveta à direita (`width:0`; em < 1280 px `position:fixed` + `translateX(100%)`). A regra do modo jogador só forçava `display:flex; width:100%`, então o Início existia mas fora da tela. Agora `position:static; transform:none` com `!important`; ao ativar, limpa `kz-gaveta-aberta`/menu móvel/fundo escurecido; botão de recolher gaveta escondido.
+- **Névoa de guerra ausente no celular**: a névoa é desenhada num `<canvas>` do Leaflet (`preferCanvas`) e a regra `#content-container canvas { max-width:100%; height:auto }` o deformava. Imagens e canvas dentro de `.leaflet-container` ficam fora dessa regra.
+
+### Arquivos tocados
+- style.css, js/mobile/modoJogador.js, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Harness local: ativar modo jogador → painel em tela cheia (`position:static`, `transform:none`, 1000×570); canvas Leaflet simulado mantém 1200×800 e canvas comum continua limitado à largura.
+
 ## [v2.11.0] — 2026-12-09
 ### Escopo
 Modo jogador: **Mapa Mundi** volta a aparecer (altura definida) e a **Arena** entra no celular em **modo leve** — acompanhar tokens/turnos/log em tempo real e se mover; sem ataques, habilidades, menu de contexto ou encerrar turno. Arena ganha arrasto e pinça por toque (e roda do mouse) em qualquer tela. **MINOR**.

@@ -49,6 +49,9 @@ function ativar() {
     if (!globalState.currentUser) return;
     localStorage.setItem(CHAVE, 'celular');
     ativo = true;
+    // Limpa estados da casca de desktop (gaveta aberta, menu móvel, fundo escurecido)
+    document.body.classList.remove('kz-gaveta-aberta', 'kz-nav-movel-aberta');
+    document.getElementById('kz-backdrop')?.classList.add('hidden');
     document.body.classList.add('modo-jogador');
     montarShell();
     abrir(INICIO.id);

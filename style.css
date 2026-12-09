@@ -2491,10 +2491,14 @@ body.modo-jogador #app-view > .flex-1 { flex-direction: column; min-height: 0; }
 
 /* Início: a coluna lateral vira a tela; nas outras abas ela some e o conteúdo ocupa tudo */
 body.modo-jogador #main-sidebar { display: none !important; }
+/* No desktop #main-sidebar é a GAVETA à direita (width 0; < 1280 px: fixed + translateX(100%)).
+   Aqui ele volta a ser um bloco normal, na tela inteira — senão o Início fica fora da tela. */
 body.modo-jogador.mj-inicio #main-sidebar {
     display: flex !important; width: 100% !important; max-width: none; flex: 1 1 auto; min-height: 0;
-    border-right: 0; overflow-y: auto !important; -webkit-overflow-scrolling: touch;
+    position: static !important; transform: none !important; inset: auto !important; z-index: auto;
+    border-right: 0; border-left: 0 !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch;
 }
+body.modo-jogador #kz-btn-fechar-gaveta { display: none !important; }
 body.modo-jogador.mj-inicio #content-container { display: none !important; }
 body.modo-jogador #content-container { flex: 1 1 auto; min-height: 0; padding: .75rem !important; overflow-y: auto !important; overflow-x: hidden; }
 body.modo-jogador #sidebar-char-img { max-height: 42vh; object-position: top; }
@@ -2524,9 +2528,12 @@ body.modo-jogador #hub-log-container { min-height: 180px; }
 /* BUG CORRIGIDO: `svg { height: auto }` achatava o SVG das linhas da constelação
    (#connections-svg, 800×800 por CSS) para ~150 px: os nós ficavam no lugar e as linhas
    iam para o topo ("riscos"). Os SVGs de desenho (constelação, arena, mapa) ficam de fora. */
-body.modo-jogador #content-container img,
-body.modo-jogador #content-container canvas,
+body.modo-jogador #content-container img:not(.leaflet-container img),
+body.modo-jogador #content-container canvas:not(.leaflet-container canvas),
 body.modo-jogador #content-container video { max-width: 100%; height: auto; }
+/* Leaflet dimensiona imagens e o canvas da névoa de guerra por conta própria */
+body.modo-jogador #content-container .leaflet-container img,
+body.modo-jogador #content-container .leaflet-container canvas { max-width: none !important; height: auto; }
 body.modo-jogador #content-container svg:not(#connections-svg):not(#canvas-wrapper svg):not(#arena-content svg):not(.leaflet-container svg) { max-width: 100%; height: auto; }
 body.modo-jogador #content-container table { display: block; max-width: 100%; overflow-x: auto; }
 body.modo-jogador #content-container .tab-content { height: auto !important; min-height: 100%; }
@@ -2701,8 +2708,6 @@ body.modo-jogador #map-session-info { font-size: .6rem !important; padding: .3re
    fundo preto. Altura explícita em função da tela. */
 body.modo-jogador #mapa-movimento-content .h-\[700px\] { height: calc(100dvh - 250px) !important; min-height: 340px; flex: none; }
 body.modo-jogador #mapa-movimento-content .h-\[700px\] > #map-player-container-inner { height: 100% !important; }
-body.modo-jogador #content-container .leaflet-container img { max-width: none; height: auto; }
-body.modo-jogador #content-container img.leaflet-image-layer, body.modo-jogador #content-container .leaflet-tile { height: auto; max-width: none !important; }
 
 /* Arena (modo leve no celular): só acompanhar e se mover */
 body.modo-jogador #arena-viewport { height: calc(100dvh - 330px) !important; min-height: 320px; touch-action: none; }
