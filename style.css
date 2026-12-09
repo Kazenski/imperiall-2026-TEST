@@ -2696,7 +2696,30 @@ body.modo-jogador #mapa-movimento-content > .flex.justify-between { margin-botto
 body.modo-jogador #mapa-movimento-content h2 { font-size: 1.1rem !important; }
 body.modo-jogador #mapa-movimento-content > .flex.justify-between p { display: none; }
 body.modo-jogador #map-session-info { font-size: .6rem !important; padding: .3rem .5rem !important; }
-body.modo-jogador #mapa-movimento-content .h-\[700px\] { height: auto !important; flex: 1 1 auto; min-height: 60vh; }
+/* BUG CORRIGIDO: `height:auto` + `min-height` não é altura DEFINIDA, então o filho
+   `#map-player-container-inner` (h-full = 100%) ficava com 0 px e o Leaflet pintava só o
+   fundo preto. Altura explícita em função da tela. */
+body.modo-jogador #mapa-movimento-content .h-\[700px\] { height: calc(100dvh - 250px) !important; min-height: 340px; flex: none; }
+body.modo-jogador #mapa-movimento-content .h-\[700px\] > #map-player-container-inner { height: 100% !important; }
+body.modo-jogador #content-container .leaflet-container img { max-width: none; height: auto; }
+body.modo-jogador #content-container img.leaflet-image-layer, body.modo-jogador #content-container .leaflet-tile { height: auto; max-width: none !important; }
+
+/* Arena (modo leve no celular): só acompanhar e se mover */
+body.modo-jogador #arena-viewport { height: calc(100dvh - 330px) !important; min-height: 320px; touch-action: none; }
+body.modo-jogador #arena-combate-content #btn-act-main,
+body.modo-jogador #arena-combate-content #btn-act-free,
+body.modo-jogador #arena-combate-content #player-action-hud > button:last-child,
+body.modo-jogador #arena-combate-content #arena-skill-tray,
+body.modo-jogador #arena-combate-content #arena-gm-panel,
+body.modo-jogador #arena-attack-modal { display: none !important; }
+body.modo-jogador #arena-combate-content #arena-combat-log { height: 7rem; }
+body.modo-jogador #arena-combate-content .turn-order-strip { overflow-x: auto; }
+body.modo-jogador #arena-combate-content::before {
+    content: 'Modo observador: toque no seu token e num hexágono verde para se mover. Ataques e habilidades ficam no site completo.';
+    display: block; margin-bottom: .5rem; padding: .5rem .7rem; border-radius: 8px;
+    background: rgb(var(--c-amber-500) / .1); border: 1px solid rgb(var(--c-amber-500) / .35);
+    color: rgb(var(--c-amber-300)); font: 600 .7rem/1.35 'Inter', sans-serif;
+}
 body.modo-jogador #mapa-movimento-content .h-\[700px\] > .absolute.top-4 {
     top: auto !important; right: auto !important; bottom: .4rem; left: .4rem;
     display: flex; gap: .6rem; align-items: center; padding: .3rem .5rem !important; font-size: .55rem !important;

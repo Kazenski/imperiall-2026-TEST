@@ -2,6 +2,23 @@
 
 Todas as alterações relevantes neste projeto são documentadas neste arquivo (append-only).
 
+## [v2.11.0] — 2026-12-09
+### Escopo
+Modo jogador: **Mapa Mundi** volta a aparecer (altura definida) e a **Arena** entra no celular em **modo leve** — acompanhar tokens/turnos/log em tempo real e se mover; sem ataques, habilidades, menu de contexto ou encerrar turno. Arena ganha arrasto e pinça por toque (e roda do mouse) em qualquer tela. **MINOR**.
+
+### Corrigido
+- **Mapa Mundi (celular) em preto**: a regra `height:auto + min-height` não dá altura definida, então o container do Leaflet (`h-full`) ficava com 0 px. Agora `calc(100dvh − 250px)` (mín. 340 px) e o container interno 100%; imagens do Leaflet fora do `max-width:100%`.
+
+### Adicionado
+- **Arena em modo leve** (`window.arena.modoLeve`, ativo com `body.modo-jogador`): HUD só com o botão de movimento; `toggleAction` de ataque/livre, `requestAttack` e menu de contexto bloqueados; skill tray, painel do Mestre e modal de ataque ocultos; aviso "Modo observador" no topo; viewport `calc(100dvh − 330px)`. Aba Arena volta à barra inferior do modo jogador.
+- **Arena com Pointer Events**: um dedo arrasta o tabuleiro, dois dedos dão zoom (pinça), roda do mouse dá zoom; toque após arrasto não seleciona/move por engano.
+
+### Arquivos tocados
+- js/tabs/arena.js, js/mobile/modoJogador.js, style.css, CHANGELOG.md, changelog.json
+
+### Verificado
+- `tools\check_all.ps1` verde. Depende de sessão ativa com arena — validar no celular/staging.
+
 ## [v2.10.1] — 2026-12-09
 ### Escopo
 Login automático (Google One Tap, opcional por variável), personagem padrão, botão ☰ do topo funcional e rodada de correções do modo jogador (riscos na constelação, mochila mais densa, Grimório de Vínculos, nome no cabeçalho). **PATCH**.

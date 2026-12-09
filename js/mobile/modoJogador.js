@@ -13,8 +13,9 @@ import { globalState } from '../core/state.js';
 import { escapeHTML } from '../core/utils.js';
 
 const CHAVE = 'kz-modo-jogador';
-// Abas da ficha que NÃO vão para o celular (Arena é 100% mouse: arrasto, hover e botão direito)
-const EXCLUIDAS = new Set(['arena-combate']);
+// Abas da ficha que NÃO vão para o celular. A Arena entra em "modo leve" (js/tabs/arena.js):
+// o jogador acompanha o tabuleiro em tempo real e se move; ataques ficam no site completo.
+const EXCLUIDAS = new Set([]);
 const INICIO = { id: 'inicio-jogador', icon: 'fa-house', label: 'Início' };
 
 let abas = [];          // [{ id, icon, label }]

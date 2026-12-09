@@ -46,10 +46,34 @@ window.arena = {
         
         this.renderLayout();
 
+        // Modo leve (celular / modo jogador): só observar e se mover. Sem ataques, habilidades,
+        // menu de contexto ou encerrar turno — esses ficam no site completo.
+        this.modoLeve = document.body.classList.contains('modo-jogador');
+        const containerArena = document.getElementById('arena-combate-content');
+        if (containerArena) containerArena.classList.toggle('arena-modo-leve', this.modoLeve);
+
         const svg = document.getElementById('arena-svg');
         if (svg && !this.eventsAttached) {
-            svg.addEventListener('mousedown', e => {
-                if(e.target.closest('#arena-ctx-menu')) return;
+            // Pointer Events: mouse, caneta e toque com o mesmo código. Um dedo arrasta o
+            // tabuleiro; dois dedos fazem pinça (zoom). Tocar num token/hex continua sendo
+            // "click" (o navegador dispara click após pointerup sem movimento).
+            const ponteiros = new Map();
+            let pinca = null;
+            let moveu = false;
+            const dist = () => { const [a, b] = [...ponteiros.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+            const centro = () => { const [a, b] = [...ponteiros.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+
+            svg.style.touchAction = 'none';
+            svg.addEventListener('pointerdown', e => {
+                if (e.target.closest('#arena-ctx-menu')) return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                moveu = false;
+                if (ponteiros.size === 2) {
+                    window.arena.drag.active = false;
+                    pinca = { d: dist(), escala: window.arena.scale, c: centro(), panX: window.arena.drag.panX, panY: window.arena.drag.panY };
+                    return;
+                }
                 if (e.target.tagName !== 'image' && !e.target.closest('.token')) {
                     window.arena.drag.active = true;
                     window.arena.drag.startX = e.clientX - window.arena.drag.panX;
@@ -57,23 +81,46 @@ window.arena = {
                     svg.style.cursor = 'grabbing';
                 }
             });
-            window.addEventListener('mousemove', e => {
+            window.addEventListener('pointermove', e => {
+                if (ponteiros.has(e.pointerId)) {
+                    const antes = ponteiros.get(e.pointerId);
+                    if (Math.abs(antes.x - e.clientX) + Math.abs(antes.y - e.clientY) > 3) moveu = true;
+                    ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                }
+                if (ponteiros.size >= 2 && pinca) {
+                    e.preventDefault();
+                    const c = centro();
+                    window.arena.scale = Math.max(0.3, Math.min(4, pinca.escala * (dist() / (pinca.d || 1))));
+                    window.arena.drag.panX = pinca.panX + (c.x - pinca.c.x);
+                    window.arena.drag.panY = pinca.panY + (c.y - pinca.c.y);
+                    window.arena.updateTransform();
+                    return;
+                }
                 if (window.arena.drag.active) {
                     e.preventDefault();
                     window.arena.drag.panX = e.clientX - window.arena.drag.startX;
                     window.arena.drag.panY = e.clientY - window.arena.drag.startY;
                     window.arena.updateTransform();
                 }
-                if (window.arena.targeting) {
+                if (window.arena.targeting && e.pointerType === 'mouse') {
                     const pt = window.arena.getSVGPoint(e);
                     const hex = window.arena.pixelToHex(pt.x, pt.y);
                     window.arena.renderAoEPreview(hex.q, hex.r);
                 }
-            });
-            window.addEventListener('mouseup', () => {
-                window.arena.drag.active = false;
-                if(svg) svg.style.cursor = 'grab';
-            });
+            }, { passive: false });
+            const soltar = (e) => {
+                ponteiros.delete(e.pointerId);
+                if (ponteiros.size < 2) pinca = null;
+                if (ponteiros.size === 0) {
+                    window.arena.drag.active = false;
+                    if (svg) svg.style.cursor = 'grab';
+                }
+            };
+            window.addEventListener('pointerup', soltar);
+            window.addEventListener('pointercancel', soltar);
+            // Depois de arrastar, o "click" que o navegador dispara não deve selecionar/mover nada
+            svg.addEventListener('click', e => { if (moveu) { e.stopPropagation(); e.preventDefault(); moveu = false; } }, true);
+            svg.addEventListener('wheel', e => { e.preventDefault(); window.arena.zoom(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
             this.eventsAttached = true;
         }
 
@@ -401,6 +448,7 @@ window.arena = {
     },
 
     requestAttack: function(targetTokenId) {
+        if (window.arena.modoLeve) return;
         if (!window.arena.targeting) return;
         
         const skill = window.arena.targeting;
@@ -828,6 +876,9 @@ window.arena = {
     },
 
     toggleAction: function(type) {
+        if (window.arena.modoLeve && type !== 'movement') {
+            return alert('No celular a arena é só para acompanhar e se mover. Ataques e habilidades ficam no site completo.');
+        }
         if(window.arena.turnActions[type]) return; 
         
         if (type !== 'action') {
@@ -1133,6 +1184,7 @@ window.arena = {
             
             group.oncontextmenu = (e) => { 
                 e.preventDefault(); 
+                if (window.arena.modoLeve) return; // celular: sem menu de ações
                 const liveData = { ...t, hp: currentHP, hpMax: maxHP, mp: currentMP, mpMax: maxMP };
                 window.arena.openContextMenu(e, id, liveData); 
             };

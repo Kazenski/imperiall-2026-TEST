@@ -1,8 +1,82 @@
 {
-  "geradoEm": "2026-12-09T14:16:33+00:00",
-  "versaoAtual": "2.10.1",
-  "totalEntradas": 16,
+  "geradoEm": "2026-12-09T15:01:33+00:00",
+  "versaoAtual": "2.11.0",
+  "totalEntradas": 17,
   "entradas": [
+    {
+      "versao": "2.11.0",
+      "data": "2026-12-09",
+      "autor": "",
+      "escopo": "Modo jogador: **Mapa Mundi** volta a aparecer (altura definida) e a **Arena** entra no celular em **modo leve** — acompanhar tokens/turnos/log em tempo real e se mover; sem ataques, habilidades, menu de contexto ou encerrar turno. Arena ganha arrasto e pinça por toque (e roda do mouse) em qualquer tela. **MINOR**.",
+      "arquivos": [
+        "js/tabs/arena.js, js/mobile/modoJogador.js, style.css, CHANGELOG.md, changelog.json"
+      ],
+      "secoes": [
+        {
+          "titulo": "Escopo",
+          "chave": "escopo",
+          "blocos": []
+        },
+        {
+          "titulo": "Corrigido",
+          "chave": "corrigido",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Mapa Mundi (celular) em preto**: a regra `height:auto + min-height` não dá altura definida, então o container do Leaflet (`h-full`) ficava com 0 px. Agora `calc(100dvh − 250px)` (mín. 340 px) e o container interno 100%; imagens do Leaflet fora do `max-width:100%`."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Adicionado",
+          "chave": "adicionado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "**Arena em modo leve** (`window.arena.modoLeve`, ativo com `body.modo-jogador`): HUD só com o botão de movimento; `toggleAction` de ataque/livre, `requestAttack` e menu de contexto bloqueados; skill tray, painel do Mestre e modal de ataque ocultos; aviso \"Modo observador\" no topo; viewport `calc(100dvh − 330px)`. Aba Arena volta à barra inferior do modo jogador."
+                ],
+                [
+                  "li",
+                  "**Arena com Pointer Events**: um dedo arrasta o tabuleiro, dois dedos dão zoom (pinça), roda do mouse dá zoom; toque após arrasto não seleciona/move por engano."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Arquivos tocados",
+          "chave": "arquivos tocados",
+          "blocos": []
+        },
+        {
+          "titulo": "Verificado",
+          "chave": "verificado",
+          "blocos": [
+            {
+              "titulo": "",
+              "nivel": null,
+              "linhas": [
+                [
+                  "li",
+                  "`tools\\check_all.ps1` verde. Depende de sessão ativa com arena — validar no celular/staging."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "titulo": "Modo jogador: Mapa Mundi volta a aparecer…"
+    },
     {
       "versao": "2.10.1",
       "data": "2026-12-09",
